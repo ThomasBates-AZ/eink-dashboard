@@ -8,27 +8,48 @@ BLACK = 0
 WHITE = 255
 GRAY = 128  # rendered as black on 1-bit output; use sparingly
 
-_FONT_DIRS = [
-    Path(__file__).parent / "fonts",
-    Path("/usr/share/fonts/opentype/inter"),
-    Path("/usr/share/fonts/truetype/inter"),
-]
-_WEIGHTS = {
-    "regular": ["Inter-Regular.otf", "Inter-Regular.ttf", "DejaVuSans.ttf"],
-    "medium": ["Inter-Medium.otf", "Inter-Medium.ttf", "DejaVuSans.ttf"],
-    "semibold": ["Inter-SemiBold.otf", "Inter-SemiBold.ttf", "DejaVuSans-Bold.ttf"],
-    "bold": ["Inter-Bold.otf", "Inter-Bold.ttf", "DejaVuSans-Bold.ttf"],
+FONT_DIR = Path(__file__).parent / "fonts"
+
+# family -> weight -> file. Missing weights fall back to the nearest one listed.
+FAMILIES = {
+    "inter": {"label": "Inter (clean, default)",
+              "regular": "Inter-Regular.otf", "medium": "Inter-Medium.otf",
+              "semibold": "Inter-SemiBold.otf", "bold": "Inter-Bold.otf"},
+    "atkinson": {"label": "Atkinson Hyperlegible (built for legibility)",
+                 "regular": "AtkinsonHyperlegible-Regular.ttf", "medium": "AtkinsonHyperlegible-Regular.ttf",
+                 "semibold": "AtkinsonHyperlegible-Bold.ttf", "bold": "AtkinsonHyperlegible-Bold.ttf"},
+    "fira": {"label": "Fira Sans (narrow, fits more)",
+             "regular": "FiraSans-Regular.ttf", "medium": "FiraSans-Medium.ttf",
+             "semibold": "FiraSans-SemiBold.ttf", "bold": "FiraSans-Bold.ttf"},
+    "lato": {"label": "Lato (friendly)",
+             "regular": "Lato-Regular.ttf", "medium": "Lato-Regular.ttf",
+             "semibold": "Lato-Bold.ttf", "bold": "Lato-Bold.ttf"},
+    "liberation": {"label": "Liberation Sans (Arial-like)",
+                   "regular": "LiberationSans-Regular.ttf", "medium": "LiberationSans-Regular.ttf",
+                   "semibold": "LiberationSans-Bold.ttf", "bold": "LiberationSans-Bold.ttf"},
 }
-_FALLBACK_DIRS = [Path("/usr/share/fonts/truetype/dejavu")]
+DEFAULT_FAMILY = "inter"
+_family = DEFAULT_FAMILY
+_bolder = False
+_STEP_UP = {"regular": "medium", "medium": "semibold", "semibold": "bold", "bold": "bold"}
 
 
-@lru_cache(maxsize=128)
+def set_family(name, bolder=False):
+    """bolder: draw everything one weight heavier, which survives 1-bit rendering better."""
+    global _family, _bolder
+    _family = name if name in FAMILIES else DEFAULT_FAMILY
+    _bolder = bool(bolder)
+    font.cache_clear()
+
+
+@lru_cache(maxsize=256)
 def font(size: int, weight: str = "regular") -> ImageFont.FreeTypeFont:
-    for name in _WEIGHTS.get(weight, _WEIGHTS["regular"]):
-        for d in _FONT_DIRS + _FALLBACK_DIRS:
-            p = d / name
-            if p.exists():
-                return ImageFont.truetype(str(p), size)
+    fam = FAMILIES[_family]
+    if _bolder:
+        weight = _STEP_UP.get(weight, weight)
+    path = FONT_DIR / fam.get(weight, fam["regular"])
+    if path.exists():
+        return ImageFont.truetype(str(path), size)
     return ImageFont.load_default(size)
 
 

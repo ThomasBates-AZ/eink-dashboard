@@ -17,6 +17,9 @@ DEFAULTS = {
         "quiet_hours": {"enabled": True, "start": "23:00", "end": "05:30"},
         "show_battery": True,
         "show_updated": False,
+        "font": "inter",
+        "bolder": True,       # one weight heavier: thin strokes break up on 1-bit e-paper
+        "grayscale": False,   # 4 shades of gray: smoother text
         "width": 800,
         "height": 480,
     },

@@ -1,2 +1,6 @@
-Inter font files by Rasmus Andersson (https://rsms.me/inter/),
-licensed under the SIL Open Font License, Version 1.1 (https://openfontlicense.org).
+Bundled fonts, all under the SIL Open Font License 1.1 (https://openfontlicense.org):
+- Inter, by Rasmus Andersson (https://rsms.me/inter/)
+- Atkinson Hyperlegible, by the Braille Institute of America
+- Fira Sans, by Mozilla / Carrois Apostrophe
+- Lato, by Łukasz Dziedzic
+- Liberation Sans, by Red Hat

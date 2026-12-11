@@ -22,6 +22,7 @@ from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
 from . import store
 from .settings import DATA_DIR, PRESETS, defaults
+from .canvas import FAMILIES
 from .dashboard import Dashboard
 
 logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"),
@@ -208,6 +209,7 @@ def get_settings():
         "settings": s,
         "presets": {k: {"label": v["label"], "slots": list(v["slots"])} for k, v in PRESETS.items()},
         "panels": {k: c.label or k for k, c in sorted(REGISTRY.items()) if k != "header"},
+        "fonts": {k: v["label"] for k, v in FAMILIES.items()},
     }
 
 

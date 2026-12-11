@@ -152,6 +152,11 @@
     <div><label>Until</label><input type="time" id="quiet_end" oninput="markDirty()"></div>
   </div>
   <div class="grid" style="margin-top:12px">
+    <div><label>Font</label><select id="font" onchange="markDirty()"></select></div>
+    <label class="check"><input type="checkbox" id="bolder" onchange="markDirty()"> Bolder text</label>
+    <label class="check"><input type="checkbox" id="grayscale" onchange="markDirty()"> Smooth text (4 shades of gray)</label>
+  </div>
+  <div class="grid" style="margin-top:12px">
     <label class="check"><input type="checkbox" id="show_batt" onchange="markDirty()"> Show battery level</label>
     <label class="check"><input type="checkbox" id="show_upd" onchange="markDirty()"> Show "updated at" time</label>
   </div>
@@ -207,6 +212,9 @@ function fill() {
   $("refresh").value = S.display.refresh_minutes; $("tz").value = S.timezone; $("units").value = S.units;
   $("fdays").value = S.weather.forecast_days;
   $("quiet_on").checked = S.display.quiet_hours.enabled; $("quiet_start").value = S.display.quiet_hours.start; $("quiet_end").value = S.display.quiet_hours.end;
+  const fs = $("font"); fs.innerHTML = "";
+  for (const [k, v] of Object.entries(META.fonts)) fs.add(new Option(v, k));
+  fs.value = S.display.font || "inter"; $("grayscale").checked = !!S.display.grayscale; $("bolder").checked = S.display.bolder !== false;
   $("show_batt").checked = S.display.show_battery; $("show_upd").checked = S.display.show_updated;
   $("quotes").value = (S.quotes || []).join("\n");
 }
@@ -345,6 +353,7 @@ function collect() {
   S.display.refresh_minutes = Math.max(5, +$("refresh").value || 15);
   S.timezone = $("tz").value.trim(); S.units = $("units").value; S.weather.forecast_days = +$("fdays").value;
   S.display.quiet_hours = {enabled: $("quiet_on").checked, start: $("quiet_start").value || "23:00", end: $("quiet_end").value || "05:30"};
+  S.display.font = $("font").value; S.display.grayscale = $("grayscale").checked; S.display.bolder = $("bolder").checked;
   S.display.show_battery = $("show_batt").checked; S.display.show_updated = $("show_upd").checked;
   S.quotes = $("quotes").value.split("\n").map(s => s.trim()).filter(Boolean);
 }

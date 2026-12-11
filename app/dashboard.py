@@ -9,7 +9,8 @@ from zoneinfo import ZoneInfo
 from PIL import Image
 
 from . import store
-from .canvas import BLACK, Canvas, font
+from .canvas import BLACK, Canvas, font, set_family
+from .png2 import encode_gray2
 from .panels import REGISTRY
 from .settings import HEADER_BOX, PRESETS
 
@@ -36,6 +37,7 @@ class Dashboard:
         with self._lock:
             old_device = getattr(getattr(self, "ctx", None), "device", {})
             self.settings = settings
+            set_family(settings["display"].get("font"), settings["display"].get("bolder", True))
             self.ctx = Context(settings)
             self.ctx.device = old_device
             layout = settings["layout"]
@@ -62,7 +64,8 @@ class Dashboard:
     def render(self) -> Image.Image:
         d = self.settings["display"]
         img = Image.new("L", (d.get("width", 800), d.get("height", 480)), 255)
-        cv = Canvas(img, crisp=True)
+        gray = bool(d.get("grayscale"))
+        cv = Canvas(img, crisp=not gray)
         with self._lock:
             for panel, (x, y, w, h), spec in self.items:
                 for side in spec.get("border", []):
@@ -75,11 +78,18 @@ class Dashboard:
                 except Exception as e:
                     log.exception("panel %s failed to draw", panel.name)
                     cv.text((x, y), cv.fit(f"{panel.name}: draw error ({e})", font(14), w), font(14))
-        # The E1001 is black and white: threshold to a 1-bit image.
+        if gray:
+            # 4 shades (0, 85, 170, 255): anti-aliased text, sent as a 2-bit grayscale PNG
+            return img.point(lambda v: min(3, (v + 42) // 85) * 85)
+        # plain black and white
         return img.point(lambda v: 255 if v >= 128 else 0).convert("1", dither=Image.Dither.NONE)
 
     def render_png(self):
-        buf = io.BytesIO()
-        self.render().save(buf, "PNG", optimize=True)
-        data = buf.getvalue()
+        img = self.render()
+        if img.mode == "L":
+            data = encode_gray2(img)
+        else:
+            buf = io.BytesIO()
+            img.save(buf, "PNG", optimize=True)
+            data = buf.getvalue()
         return data, hashlib.sha1(data).hexdigest()[:10]

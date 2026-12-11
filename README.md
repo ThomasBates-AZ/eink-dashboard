@@ -52,7 +52,10 @@ Open `http://<nas-ip>:8080` and press **Save** after changes. The preview shows 
 - **Countdowns:** add as many dates as you like. Tick *Every year* for birthdays and anniversaries.
 - **News:** any RSS/Atom feed. Defaults are AP, NPR and azfamily.com (Phoenix).
 - **Shopping list (Home Assistant):** your Home Assistant address and a long-lived access token (Profile → Security). Press *Connect and list to-do lists* and pick one. For the **Alexa shopping list**, Home Assistant 2026.7+ with the built-in **Alexa Devices** integration exposes it as `todo.alexa_shopping_list` (or similar). Any other Home Assistant list works too.
-- **Display:** refresh interval, overnight sleep (saves battery), units, time zone.
+- **Display:** refresh interval, overnight sleep (saves battery), units, time zone, and text:
+  - **Font:** Inter (default), Atkinson Hyperlegible, Fira Sans, Lato or Liberation Sans, all bundled.
+  - **Bolder text** (on by default): draws every text one weight heavier, because thin strokes break up on a black-and-white panel.
+  - **Smooth text (4 shades of gray):** anti-aliased text sent as a 2-bit grayscale PNG. Recommended if your firmware shows it correctly; switch it off if the screen looks blotchy.
 
 ## Available panels
 
