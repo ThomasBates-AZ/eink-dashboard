@@ -51,6 +51,7 @@ Open `http://<nas-ip>:8080` and press **Save** after changes. The preview shows 
 - **Calendar:** your Apple ID email and an **app-specific password** (account.apple.com → Sign-In and Security → App-Specific Passwords). Press *Connect and list calendars* and tick the shared calendar. Shared calendars that other people own show up here too.
 - **Countdowns:** add as many dates as you like. Tick *Every year* for birthdays and anniversaries.
 - **News:** any RSS/Atom feed. Defaults are AP, NPR and azfamily.com (Phoenix).
+- **Shopping list (Home Assistant):** your Home Assistant address and a long-lived access token (Profile → Security). Press *Connect and list to-do lists* and pick one. For the **Alexa shopping list**, Home Assistant 2026.7+ with the built-in **Alexa Devices** integration exposes it as `todo.alexa_shopping_list` (or similar). Any other Home Assistant list works too.
 - **Display:** refresh interval, overnight sleep (saves battery), units, time zone.
 
 ## Available panels
@@ -66,6 +67,7 @@ Open `http://<nas-ip>:8080` and press **Save** after changes. The preview shows 
 | Air quality and UV | US AQI and today's max UV | Open-Meteo air quality |
 | On this day in history | One event, new each day | Wikipedia |
 | Quote of the day | A line from your list | Settings page |
+| Shopping / to-do list | Unchecked items, two columns when wide | Home Assistant to-do list (e.g. Alexa) |
 
 ## Adding a panel
 

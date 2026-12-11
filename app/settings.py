@@ -41,6 +41,8 @@ DEFAULTS = {
         "max_lines": 2,
     },
     "weather": {"forecast_days": 4},
+    "home_assistant": {"url": "", "token": ""},
+    "todo": {"entity_id": "", "title": "Shopping list"},
     "countdown": {"max_items": 3},
     "countdowns": [],  # {"id", "label", "date": "YYYY-MM-DD", "annual": bool, "enabled": bool}
     "quotes": [

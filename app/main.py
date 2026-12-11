@@ -203,6 +203,7 @@ def get_settings():
     from .panels import REGISTRY
     s = store.load_settings()
     s["calendar"]["password"] = SECRET_MASK if s["calendar"].get("password") else ""
+    s["home_assistant"]["token"] = SECRET_MASK if s["home_assistant"].get("token") else ""
     return {
         "settings": s,
         "presets": {k: {"label": v["label"], "slots": list(v["slots"])} for k, v in PRESETS.items()},
@@ -217,6 +218,8 @@ async def put_settings(request: Request):
     old = store.load_settings()
     if new.get("calendar", {}).get("password") == SECRET_MASK:
         new["calendar"]["password"] = old["calendar"].get("password", "")
+    if new.get("home_assistant", {}).get("token") == SECRET_MASK:
+        new["home_assistant"]["token"] = old["home_assistant"].get("token", "")
     try:
         ZoneInfo(new.get("timezone", ""))
     except Exception:
@@ -269,3 +272,20 @@ async def calendar_test(request: Request):
         return {"ok": True, "calendars": names}
     except Exception as e:
         return {"ok": False, "error": str(e)[:300]}
+
+
+@app.post("/api/home_assistant/test", dependencies=[Depends(ui_auth)])
+async def ha_test(request: Request):
+    """Connect to Home Assistant with the given (or saved) URL and token and list its to-do lists."""
+    from .panels.todo import list_todo_entities
+    from .panels.base import friendly_error
+    body = await request.json()
+    saved = store.load_settings()
+    token = body.get("token")
+    if not token or token == SECRET_MASK:
+        token = saved["home_assistant"].get("token", "")
+    s = {"home_assistant": {"url": body.get("url") or saved["home_assistant"].get("url", ""), "token": token}}
+    try:
+        return {"ok": True, "lists": list_todo_entities(s)}
+    except Exception as e:
+        return {"ok": False, "error": friendly_error(e)}

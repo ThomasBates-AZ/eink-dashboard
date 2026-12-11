@@ -99,6 +99,23 @@
 </section>
 
 <section>
+  <h2>Shopping list (Home Assistant)</h2>
+  <p class="help">Shows a list from Home Assistant, such as the Alexa shopping list (Home Assistant 2026.7 or later, Alexa Devices integration). Create a token in Home Assistant under your profile → Security → Long-lived access tokens. Then put the "Shopping / to-do list" panel in a layout spot.</p>
+  <div class="grid">
+    <div><label>Home Assistant address</label><input type="text" id="ha_url" placeholder="http://192.168.1.10:8123" oninput="markDirty()"></div>
+    <div><label>Long-lived access token</label><input type="password" id="ha_token" oninput="markDirty()" autocomplete="new-password"></div>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <button onclick="testHA()">Connect and list to-do lists</button>
+    <span id="hastatus" class="status"></span>
+  </div>
+  <div class="grid">
+    <div><label>List to show</label><select id="todo_entity" onchange="markDirty()"></select></div>
+    <div><label>Title on the display</label><input type="text" id="todo_title" oninput="markDirty()"></div>
+  </div>
+</section>
+
+<section>
   <h2>Countdowns</h2>
   <p class="help">The soonest ones are shown. "Every year" repeats on the same date, for birthdays and anniversaries.</p>
   <table id="countdowns"></table>
@@ -183,6 +200,9 @@ function fill() {
   $("cal_ics").value = (S.calendar.ics_urls || []).join("\n");
   renderCalNames(S.calendar.calendars.length ? S.calendar.calendars : []);
   $("cd_max").value = S.countdown.max_items;
+  $("ha_url").value = S.home_assistant.url || ""; $("ha_token").value = S.home_assistant.token || "";
+  $("todo_title").value = S.todo.title || "";
+  renderTodoOptions(S.todo.entity_id ? [{entity_id: S.todo.entity_id, name: S.todo.entity_id}] : []);
   $("news_per").value = S.news.per_feed; $("news_lines").value = S.news.max_lines;
   $("refresh").value = S.display.refresh_minutes; $("tz").value = S.timezone; $("units").value = S.units;
   $("fdays").value = S.weather.forecast_days;
@@ -255,6 +275,22 @@ async function testCalendar() {
   else { $("calstatus").textContent = "Couldn't connect: " + r.error; $("calstatus").className = "status err"; }
 }
 
+function renderTodoOptions(lists) {
+  const sel = $("todo_entity"); sel.innerHTML = "";
+  sel.add(new Option("(none)", ""));
+  for (const l of lists) sel.add(new Option(`${l.name} (${l.entity_id})`, l.entity_id));
+  sel.value = S.todo.entity_id || "";
+}
+async function testHA() {
+  $("hastatus").textContent = "Connecting…"; $("hastatus").className = "status";
+  const r = await api("/api/home_assistant/test", {method: "POST", body: JSON.stringify({url: $("ha_url").value.trim(), token: $("ha_token").value})});
+  if (r.ok) {
+    $("hastatus").textContent = `Connected. Found ${r.lists.length} lists.`;
+    renderTodoOptions(r.lists);
+    if (!S.todo.entity_id) { const a = r.lists.find(l => /shopping/i.test(l.entity_id + l.name)); if (a) { $("todo_entity").value = a.entity_id; markDirty(); } }
+  } else { $("hastatus").textContent = "Couldn't connect: " + r.error; $("hastatus").className = "status err"; }
+}
+
 function renderCountdowns() {
   const t = $("countdowns"); t.innerHTML = "";
   if (!S.countdowns.length) t.innerHTML = '<tr><td class="status">No countdowns yet.</td></tr>';
@@ -302,6 +338,8 @@ function collect() {
   Object.assign(S.calendar, {username: $("cal_user").value.trim(), password: $("cal_pass").value, days: +$("cal_days").value || 7,
     url: $("cal_url").value.trim(), ics_urls: $("cal_ics").value.split("\n").map(s => s.trim()).filter(Boolean)});
   S.countdown.max_items = +$("cd_max").value || 3;
+  S.home_assistant = {url: $("ha_url").value.trim().replace(/\/$/, ""), token: $("ha_token").value};
+  S.todo = {entity_id: $("todo_entity").value, title: $("todo_title").value.trim() || "Shopping list"};
   S.countdowns = S.countdowns.filter(c => c.label.trim() && c.date);
   S.news.per_feed = +$("news_per").value || 3; S.news.max_lines = +$("news_lines").value || 2;
   S.display.refresh_minutes = Math.max(5, +$("refresh").value || 15);
