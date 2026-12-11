@@ -27,7 +27,10 @@ You need **Container Manager** (Package Center) on DSM 7.2 or later.
 4. Click through to **Done**. The first build takes a couple of minutes.
 5. Open `http://<nas-ip>:8080` in a browser. You should see the settings page and a preview.
 
-To update later: pull or copy the new files, then in Container Manager select the project, **Action → Build**, then **Start**.
+To update later:
+1. Get the new files into `/volume1/docker/eink-dashboard`: over SSH run `cd /volume1/docker/eink-dashboard && git pull`, or download the ZIP from GitHub and copy its contents over the old files (keep your `data` folder).
+2. In Container Manager → **Project**, select `eink-dashboard`, choose **Action → Stop**, then **Action → Build** (this rebuilds the image from the new files), then **Start**.
+3. Reload the settings page in your browser. The version number at the bottom tells you which build you're running.
 
 > Give the NAS a fixed IP address (DHCP reservation in your router), because the display stores the address.
 
@@ -56,6 +59,10 @@ Open `http://<nas-ip>:8080` and press **Save** after changes. The preview shows 
   - **Font:** Inter (default), Atkinson Hyperlegible, Fira Sans, Lato or Liberation Sans, all bundled.
   - **Bolder text** (on by default): draws every text one weight heavier, because thin strokes break up on a black-and-white panel.
   - **Smooth text (4 shades of gray):** anti-aliased text sent as a 2-bit grayscale PNG. Recommended if your firmware shows it correctly; switch it off if the screen looks blotchy.
+
+## Version
+
+The current version is shown at the bottom of the settings page and at `/healthz`. It's set in `app/__init__.py`.
 
 ## Available panels
 

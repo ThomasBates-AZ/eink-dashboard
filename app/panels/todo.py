@@ -28,7 +28,7 @@ def list_todo_entities(s):
 @register
 class Todo(Panel):
     name = "todo"
-    label = "Shopping / to-do list (Home Assistant)"
+    label = "Alexa shopping list / to-do (Home Assistant)"
     default_ttl = 300
 
     def fetch(self):

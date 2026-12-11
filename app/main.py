@@ -20,7 +20,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
-from . import store
+from . import VERSION, store
 from .settings import DATA_DIR, PRESETS, defaults
 from .canvas import FAMILIES
 from .dashboard import Dashboard
@@ -35,7 +35,7 @@ WEB = Path(__file__).parent / "web"
 
 dash = Dashboard()
 threading.Thread(target=dash.background_loop, daemon=True).start()
-app = FastAPI(title="E-ink dashboard", docs_url=None, redoc_url=None)
+app = FastAPI(title="E-ink dashboard", version=VERSION, docs_url=None, redoc_url=None)
 
 # ---------- optional password on the web UI (not on the device API) ----------
 _basic = HTTPBasic(auto_error=False)
@@ -166,7 +166,8 @@ def image(name: str):
 # ---------- web UI ----------
 @app.get("/", response_class=HTMLResponse, dependencies=[Depends(ui_auth)])
 def home():
-    return (WEB / "index.html").read_text()
+    html = (WEB / "index.html").read_text().replace("{{VERSION}}", VERSION)
+    return HTMLResponse(html, headers={"Cache-Control": "no-store"})
 
 
 @app.get("/preview.png", dependencies=[Depends(ui_auth)])
@@ -181,7 +182,7 @@ def status():
                "updated": datetime.fromtimestamp(p.fetched_at).isoformat(timespec="seconds") if p.fetched_at else None}
               for p, _, _ in dash.items]
     devs = {mac: {k: v for k, v in d.items() if k != "api_key"} for mac, d in store.devices.read().items()}
-    return {"panels": panels, "devices": devs, "next_sleep_seconds": sleep_seconds()}
+    return {"version": VERSION, "panels": panels, "devices": devs, "next_sleep_seconds": sleep_seconds()}
 
 
 @app.post("/api/refresh", dependencies=[Depends(ui_auth)])
@@ -192,7 +193,7 @@ def refresh():
 
 @app.get("/healthz")
 def health():
-    return {"ok": True, "time": time.time()}
+    return {"ok": True, "version": VERSION, "time": time.time()}
 
 
 # ---------- settings ----------
