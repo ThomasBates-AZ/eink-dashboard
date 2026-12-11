@@ -40,17 +40,31 @@ class Dashboard:
             set_family(settings["display"].get("font"), settings["display"].get("bolder", True))
             self.ctx = Context(settings)
             self.ctx.device = old_device
-            layout = settings["layout"]
-            preset = PRESETS.get(layout.get("preset"), PRESETS["classic"])
-            self.items = [(REGISTRY["header"](self.ctx), HEADER_BOX, {})]
-            for slot, spec in preset["slots"].items():
-                name = layout.get("slots", {}).get(slot, "blank")
-                cls = REGISTRY.get(name, REGISTRY["blank"])
-                self.items.append((cls(self.ctx), spec["box"], spec))
+            # one instance per panel type, shared by every page that uses it
+            self.panels = {"header": REGISTRY["header"](self.ctx)}
+            self.pages = []
+            for page in settings.get("pages") or [{"name": "Home", "preset": "four_panel", "slots": {}}]:
+                preset = PRESETS.get(page.get("preset"), PRESETS["four_panel"])
+                items = [(self.panels["header"], HEADER_BOX, {})]
+                for slot, spec in preset["slots"].items():
+                    name = page.get("slots", {}).get(slot, "blank")
+                    if name not in REGISTRY:
+                        name = "blank"
+                    if name not in self.panels:
+                        self.panels[name] = REGISTRY[name](self.ctx)
+                    items.append((self.panels[name], spec["box"], spec))
+                self.pages.append({"name": page.get("name", ""), "items": items})
+            self.ctx.page_count = len(self.pages)
+            self.ctx.page_index = 0
         threading.Thread(target=self.refresh_all, daemon=True).start()
 
+    @property
+    def items(self):
+        """(panel, box, spec) for every panel in use, for status reporting."""
+        return [(p, None, None) for p in self.panels.values()]
+
     def refresh_all(self, force=False):
-        for panel, _, _ in list(self.items):
+        for panel in list(self.panels.values()):
             panel.refresh(force=force)
 
     def background_loop(self):
@@ -61,13 +75,15 @@ class Dashboard:
                 log.exception("background refresh failed")
             time.sleep(30)
 
-    def render(self) -> Image.Image:
+    def render(self, page=0) -> Image.Image:
         d = self.settings["display"]
         img = Image.new("L", (d.get("width", 800), d.get("height", 480)), 255)
         gray = bool(d.get("grayscale"))
         cv = Canvas(img, crisp=not gray)
         with self._lock:
-            for panel, (x, y, w, h), spec in self.items:
+            page = page % len(self.pages)
+            self.ctx.page_index = page
+            for panel, (x, y, w, h), spec in self.pages[page]["items"]:
                 for side in spec.get("border", []):
                     gap = 6
                     line = {"top": (x, y - gap, x + w, y - gap),
@@ -84,8 +100,8 @@ class Dashboard:
         # plain black and white
         return img.point(lambda v: 255 if v >= 128 else 0).convert("1", dither=Image.Dither.NONE)
 
-    def render_png(self):
-        img = self.render()
+    def render_png(self, page=0):
+        img = self.render(page)
         if img.mode == "L":
             data = encode_gray2(img)
         else:

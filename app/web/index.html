@@ -33,6 +33,8 @@
   .err { color:var(--bad); }
   .pill { display:inline-block; font-size:12px; padding:1px 8px; border-radius:99px; background:#eee; margin-left:6px; }
   #toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:#1d1d1f; color:#fff; padding:8px 16px; border-radius:8px; display:none; }
+  .page { border:1px solid var(--line); border-radius:10px; padding:12px; margin-bottom:10px; }
+  .tab.active { background:var(--fg); color:#fff; border-color:var(--fg); }
   .results div { padding:6px 8px; border-bottom:1px solid #eee; cursor:pointer; }
   .results div:hover { background:#f0f6ff; }
   table { width:100%; border-collapse:collapse; }
@@ -50,6 +52,7 @@
 <section>
   <h2>Preview</h2>
   <p class="help">This is exactly what the display will show at its next refresh. The display wakes up on its own schedule; pressing a button on the device refreshes it right away.</p>
+  <div id="pagetabs" class="row"></div>
   <img id="preview" alt="dashboard preview">
   <div class="row" style="margin-top:10px">
     <button onclick="loadPreview()">Reload preview</button>
@@ -60,12 +63,16 @@
 </section>
 
 <section>
-  <h2>Layout</h2>
-  <p class="help">Pick an arrangement, then choose what goes in each spot. The date bar across the top is always shown.</p>
-  <div class="grid">
-    <div><label>Arrangement</label><select id="preset" onchange="renderSlots(); markDirty()"></select></div>
+  <h2>Pages</h2>
+  <p class="help">Each page has its own arrangement and panels. Pressing the button on the display shows the next page; it wakes, connects and redraws, which takes about 10 seconds. Page 1 is the home page.</p>
+  <div id="pages"></div>
+  <div class="row" style="margin-top:8px">
+    <button onclick="addPage()">+ Add page</button>
   </div>
-  <div id="slots" class="grid" style="margin-top:12px"></div>
+  <div class="grid" style="margin-top:12px">
+    <div><label>Go back to page 1 after (minutes, 0 = never)</label><input type="number" id="home_after" min="0" max="1440" oninput="markDirty()"></div>
+    <label class="check"><input type="checkbox" id="rotate" onchange="markDirty()"> Also flip to the next page on every refresh</label>
+  </div>
 </section>
 
 <section>
@@ -197,9 +204,8 @@ async function load() {
 }
 
 function fill() {
-  const p = $("preset"); p.innerHTML = "";
-  for (const [k, v] of Object.entries(META.presets)) p.add(new Option(v.label, k));
-  p.value = S.layout.preset; renderSlots();
+  renderPages();
+  $("home_after").value = S.paging.return_home_minutes; $("rotate").checked = !!S.paging.rotate;
   renderCities(); renderCountdowns(); renderFeeds();
   $("cal_user").value = S.calendar.username || ""; $("cal_pass").value = S.calendar.password || "";
   $("cal_days").value = S.calendar.days; $("cal_url").value = S.calendar.url;
@@ -221,16 +227,58 @@ function fill() {
 }
 
 const slotName = s => s.replace(/_/g, " ").replace(/^./, c => c.toUpperCase());
-function renderSlots() {
-  const preset = $("preset").value, box = $("slots"); box.innerHTML = "";
-  for (const slot of META.presets[preset].slots) {
-    const d = document.createElement("div");
-    d.innerHTML = `<label>${esc(slotName(slot))}</label>`;
-    const sel = document.createElement("select"); sel.dataset.slot = slot; sel.onchange = markDirty;
-    for (const [k, v] of Object.entries(META.panels)) sel.add(new Option(v, k));
-    sel.value = (S.layout.slots || {})[slot] || "blank";
-    d.appendChild(sel); box.appendChild(d);
-  }
+let previewPage = 0;
+function renderPages() {
+  const box = $("pages"); box.innerHTML = "";
+  S.pages.forEach((pg, i) => {
+    const d = document.createElement("div"); d.className = "page";
+    d.innerHTML = `<div class="row"><b style="white-space:nowrap">Page ${i + 1}</b>
+      <input class="grow" type="text" placeholder="Name" value="${esc(pg.name)}">
+      <button class="small" ${i === 0 ? "disabled" : ""}>↑ Move up</button>
+      <button class="small">Preview</button>
+      <button class="small danger" ${S.pages.length === 1 ? "disabled" : ""}>Remove</button></div>
+      <div class="grid"><div><label>Arrangement</label><select class="preset"></select></div></div>
+      <div class="grid slots" style="margin-top:10px"></div>`;
+    const [name] = d.querySelectorAll("input");
+    name.oninput = () => { pg.name = name.value; markDirty(); renderTabs(); };
+    const [up, prev, del] = d.querySelectorAll(".row button");
+    up.onclick = () => { S.pages.splice(i, 1); S.pages.splice(i - 1, 0, pg); renderPages(); markDirty(); };
+    prev.onclick = () => { previewPage = i; loadPreview(); window.scrollTo({top: 0, behavior: "smooth"}); };
+    del.onclick = () => { S.pages.splice(i, 1); previewPage = 0; renderPages(); markDirty(); };
+    const sel = d.querySelector(".preset");
+    for (const [k, v] of Object.entries(META.presets)) sel.add(new Option(v.label, k));
+    sel.value = pg.preset;
+    const drawSlots = () => {
+      const sb = d.querySelector(".slots"); sb.innerHTML = "";
+      for (const slot of META.presets[sel.value].slots) {
+        const w = document.createElement("div");
+        w.innerHTML = `<label>${esc(slotName(slot))}</label>`;
+        const s2 = document.createElement("select");
+        for (const [k, v] of Object.entries(META.panels)) s2.add(new Option(v, k));
+        s2.value = (pg.slots || {})[slot] || "blank";
+        s2.onchange = () => { pg.slots = pg.slots || {}; pg.slots[slot] = s2.value; markDirty(); };
+        w.appendChild(s2); sb.appendChild(w);
+      }
+    };
+    sel.onchange = () => { pg.preset = sel.value; pg.slots = {}; drawSlots(); markDirty(); };
+    drawSlots();
+    box.appendChild(d);
+  });
+  renderTabs();
+}
+function addPage() {
+  S.pages.push({name: "Page " + (S.pages.length + 1), preset: "two_column", slots: {}});
+  renderPages(); markDirty();
+}
+function renderTabs() {
+  const box = $("pagetabs"); box.innerHTML = "";
+  if (S.pages.length < 2) return;
+  S.pages.forEach((pg, i) => {
+    const b = document.createElement("button"); b.className = "small tab" + (i === previewPage ? " active" : "");
+    b.textContent = `${i + 1}. ${pg.name || "Page"}`;
+    b.onclick = () => { previewPage = i; loadPreview(); };
+    box.appendChild(b);
+  });
 }
 
 function renderCities() {
@@ -341,9 +389,7 @@ function renderFeeds() {
 function addFeed() { S.news.feeds.push({name: "", url: "", enabled: true}); renderFeeds(); markDirty(); }
 
 function collect() {
-  S.layout.preset = $("preset").value;
-  S.layout.slots = {};
-  document.querySelectorAll("#slots select").forEach(s => S.layout.slots[s.dataset.slot] = s.value);
+  S.paging = {return_home_minutes: Math.max(0, +$("home_after").value || 0), rotate: $("rotate").checked};
   Object.assign(S.calendar, {username: $("cal_user").value.trim(), password: $("cal_pass").value, days: +$("cal_days").value || 7,
     url: $("cal_url").value.trim(), ics_urls: $("cal_ics").value.split("\n").map(s => s.trim()).filter(Boolean)});
   S.countdown.max_items = +$("cd_max").value || 3;
@@ -374,7 +420,11 @@ async function resetAll() {
   await api("/api/settings/reset", {method: "POST"}); dirty = false; await load(); toast("Settings reset");
 }
 
-function loadPreview() { $("preview").src = "/preview.png?t=" + Date.now(); }
+function loadPreview() {
+  if (S && previewPage >= S.pages.length) previewPage = 0;
+  $("preview").src = `/preview.png?page=${previewPage}&t=${Date.now()}`;
+  if (S) renderTabs();
+}
 async function refreshData() { await api("/api/refresh", {method: "POST"}); toast("Fetching…"); setTimeout(() => { loadPreview(); loadStatus(); }, 5000); }
 
 async function loadStatus() {
@@ -383,6 +433,7 @@ async function loadStatus() {
     const devs = Object.entries(s.devices);
     $("devstatus").innerHTML = devs.length ? devs.map(([mac, d]) =>
       `Display ${esc(d.friendly_id)}: last checked in ${esc(d.last_seen || "never")}` +
+      (S && S.pages.length > 1 && d.page != null ? `, showing page ${d.page + 1}` : "") +
       (d.battery_pct != null ? `, battery ${d.battery_pct}%` : "") + (d.rssi ? `, Wi-Fi ${esc(d.rssi)} dBm` : "")).join("<br>")
       : "No display has connected yet.";
     const errs = s.panels.filter(p => p.error);

@@ -49,7 +49,7 @@ The display registers itself automatically and shows the dashboard within a minu
 
 Open `http://<nas-ip>:8080` and press **Save** after changes. The preview shows exactly what the display will show on its next wake-up; press a button on the device to refresh it right away.
 
-- **Layout:** choose an arrangement and what goes in each spot.
+- **Pages:** add as many pages as you like, each with its own arrangement and panels. Dots in the top bar show which page is on screen.
 - **Cities:** search and add cities. The first one is the "main" city for weather, sunrise/sunset and air quality.
 - **Calendar:** your Apple ID email and an **app-specific password** (account.apple.com → Sign-In and Security → App-Specific Passwords). Press *Connect and list calendars* and tick the shared calendar. Shared calendars that other people own show up here too.
 - **Countdowns:** add as many dates as you like. Tick *Every year* for birthdays and anniversaries.
@@ -59,6 +59,15 @@ Open `http://<nas-ip>:8080` and press **Save** after changes. The preview shows 
   - **Font:** Inter (default), Atkinson Hyperlegible, Fira Sans, Lato or Liberation Sans, all bundled.
   - **Bolder text** (on by default): draws every text one weight heavier, because thin strokes break up on a black-and-white panel.
   - **Smooth text (4 shades of gray):** anti-aliased text sent as a 2-bit grayscale PNG. Recommended if your firmware shows it correctly; switch it off if the screen looks blotchy.
+
+## Pages and the buttons
+
+Each button press wakes the display, which asks the server for an image. The TRMNL firmware tells the server why it woke up (`Update-Source` header), and a button wake moves to the next page. Expect about 10 seconds from press to new page: the display has to join Wi-Fi, download the image and redraw.
+
+- **Green button (top right):** next page. This works on current TRMNL firmware.
+- **The two white buttons:** on current firmware they don't wake the display. A pending firmware change (usetrmnl/trmnl-firmware PR 612) makes them report `button_a` and `button_b`. The server already treats `button_b` as *previous page* and `button_a` as *next page*, so they start working when that firmware ships.
+- After a press, the display goes back to page 1 after the time set under **Pages** (default 10 minutes). Set it to 0 to stay put.
+- *Also flip to the next page on every refresh* turns the pages into a slideshow.
 
 ## Version
 

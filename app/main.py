@@ -82,8 +82,40 @@ def sleep_seconds():
     return normal
 
 
-def current_image(request: Request):
-    data, digest = dash.render_png()
+# Wake sources that mean a button was pressed. "button"/EXT0/EXT1 come from current TRMNL
+# firmware (the green button); button_a/button_b are the two top buttons on firmware that
+# wakes on all three (usetrmnl/trmnl-firmware PR 612).
+NEXT_SOURCES = {"button", "button_a", "ext0", "ext1"}
+PREV_SOURCES = {"button_b"}
+
+
+def choose_page(dev, source):
+    """Pick the page to show and how long to sleep. Updates dev in place."""
+    n = len(dash.pages)
+    paging = dash.settings.get("paging", {})
+    home_after = float(paging.get("return_home_minutes", 10) or 0) * 60
+    now = time.time()
+    page = int(dev.get("page", 0)) % n
+    src = (source or "").strip().lower()
+    dev["last_wake"] = src or None
+    if n > 1 and src in NEXT_SOURCES | PREV_SOURCES:
+        page = (page - 1) % n if src in PREV_SOURCES else (page + 1) % n
+        dev["page_changed"] = now
+    elif n > 1 and paging.get("rotate"):
+        page = (page + 1) % n
+        dev["page_changed"] = now
+    elif page != 0 and home_after and now - float(dev.get("page_changed", 0)) >= home_after - 30:
+        page = 0
+    dev["page"] = page
+    refresh = sleep_seconds()
+    if page != 0 and home_after and not paging.get("rotate"):
+        left = home_after - (now - float(dev.get("page_changed", now)))
+        refresh = max(60, min(refresh, int(left)))
+    return page, refresh
+
+
+def current_image(request: Request, page=0):
+    data, digest = dash.render_png(page)
     name = f"dash-{digest}"
     path = IMAGES / f"{name}.png"
     if not path.exists():
@@ -139,10 +171,11 @@ def display(request: Request):
         "model": h.get("Model"),
         "width": h.get("Width"), "height": h.get("Height"),
     })
+    page, refresh = choose_page(dev, h.get("Update-Source", ""))
     store.devices.write(devs)
     dash.ctx.device = dev
-    url, name = current_image(request)
-    return {"status": 0, "image_url": url, "filename": name, "refresh_rate": sleep_seconds(),
+    url, name = current_image(request, page)
+    return {"status": 0, "image_url": url, "filename": name, "refresh_rate": refresh,
             "reset_firmware": False, "update_firmware": False, "firmware_url": None,
             "special_function": "identify"}
 
@@ -171,8 +204,8 @@ def home():
 
 
 @app.get("/preview.png", dependencies=[Depends(ui_auth)])
-def preview():
-    data, _ = dash.render_png()
+def preview(page: int = 0):
+    data, _ = dash.render_png(page)
     return Response(data, media_type="image/png", headers={"Cache-Control": "no-store"})
 
 
@@ -182,7 +215,7 @@ def status():
                "updated": datetime.fromtimestamp(p.fetched_at).isoformat(timespec="seconds") if p.fetched_at else None}
               for p, _, _ in dash.items]
     devs = {mac: {k: v for k, v in d.items() if k != "api_key"} for mac, d in store.devices.read().items()}
-    return {"version": VERSION, "panels": panels, "devices": devs, "next_sleep_seconds": sleep_seconds()}
+    return {"version": VERSION, "pages": [p["name"] for p in dash.pages], "panels": panels, "devices": devs, "next_sleep_seconds": sleep_seconds()}
 
 
 @app.post("/api/refresh", dependencies=[Depends(ui_auth)])
@@ -230,8 +263,13 @@ async def put_settings(request: Request):
     for c in new.get("cities", []):
         if not c.get("name") or c.get("latitude") is None or c.get("longitude") is None:
             raise HTTPException(400, "Each city needs a name, latitude and longitude")
-    if new.get("layout", {}).get("preset") not in PRESETS:
-        raise HTTPException(400, "Unknown layout")
+    pages = new.get("pages") or []
+    if not pages:
+        raise HTTPException(400, "Add at least one page")
+    for pg in pages:
+        if pg.get("preset") not in PRESETS:
+            raise HTTPException(400, "Unknown layout")
+    new.pop("layout", None)
     from .settings import merge
     s = merge(defaults(), new)
     store.save_settings(s)

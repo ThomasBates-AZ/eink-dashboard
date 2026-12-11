@@ -34,7 +34,7 @@ devices = JsonStore("devices.json", {})
 def new_id():
     return uuid.uuid4().hex[:8]
 
-from .settings import defaults as _defaults, merge as _merge  # noqa: E402
+from .settings import defaults as _defaults, merge as _merge, migrate as _migrate  # noqa: E402
 
 _settings_file = JsonStore("settings.json", None)
 
@@ -45,7 +45,7 @@ def load_settings():
         s = _defaults()
         _settings_file.write(s)
         return s
-    return _merge(_defaults(), raw)
+    return _merge(_defaults(), _migrate(raw))
 
 
 def save_settings(s):

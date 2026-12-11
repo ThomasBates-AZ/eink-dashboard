@@ -20,6 +20,20 @@ class Header(Panel):
 
         right = x + w - 14
         small = font(16, "medium")
+        n = getattr(self.ctx, "page_count", 1)
+        if n > 1:
+            # page indicator: one dot per page, filled for the current one
+            r, gap = 5, 16
+            cur = getattr(self.ctx, "page_index", 0)
+            for i in range(n - 1, -1, -1):
+                cx = right - r
+                cy = y + h / 2
+                if i == cur:
+                    cv.draw.ellipse((cx - r, cy - r, cx + r, cy + r), fill=WHITE)
+                else:
+                    cv.draw.ellipse((cx - r, cy - r, cx + r, cy + r), outline=WHITE, width=2)
+                right -= gap
+            right -= 10
         dev = self.ctx.device or {}
         if self.s["display"].get("show_battery", True) and dev.get("battery_pct") is not None:
             pct = dev["battery_pct"]

@@ -53,9 +53,13 @@ DEFAULTS = {
         "Do what you can, with what you have, where you are.",
         "Well done is better than well said.",
     ],
-    "layout": {
-        "preset": "four_panel",
-        "slots": {"top_left": "calendar", "top_right": "weather", "bottom_left": "news", "bottom_right": "countdown"},
+    "pages": [
+        {"name": "Home", "preset": "four_panel",
+         "slots": {"top_left": "calendar", "top_right": "weather", "bottom_left": "news", "bottom_right": "countdown"}},
+    ],
+    "paging": {
+        "return_home_minutes": 10,   # after a button press, go back to page 1 after this long (0 = stay)
+        "rotate": False,             # also move to the next page on every timed refresh
     },
 }
 
@@ -113,6 +117,15 @@ def defaults():
     d["calendar"]["username"] = os.environ.get("ICLOUD_USERNAME", "")
     d["calendar"]["password"] = os.environ.get("ICLOUD_APP_PASSWORD", "")
     return d
+
+
+def migrate(s):
+    """Older settings files had a single "layout"; turn it into the first page."""
+    if "layout" in s and "pages" not in s:
+        lay = s.pop("layout")
+        s["pages"] = [{"name": "Home", "preset": lay.get("preset", "four_panel"), "slots": lay.get("slots", {})}]
+    s.pop("layout", None)
+    return s
 
 
 def merge(base, new):

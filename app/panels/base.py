@@ -5,7 +5,7 @@ A panel has two halves:
   draw()   -> draws the cached data into its box. Must not touch the network.
 
 To add a panel, create a module in this folder, subclass Panel, set `name`,
-and decorate it with @register. Then list it under `layout:` in config.yaml.
+and decorate it with @register. It then appears in the web UI's panel picker.
 """
 import logging
 import threading
