@@ -1,0 +1,19 @@
+services:
+  eink-dashboard:
+    build: .
+    image: eink-dashboard:latest
+    container_name: eink-dashboard
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      # On Synology, create this folder first in File Station, e.g. /volume1/docker/eink-dashboard/data
+      - ./data:/data
+    environment:
+      - TZ=America/Phoenix
+      # Optional: require this password for the settings page (user name can be anything).
+      # The display itself never needs it.
+      - UI_PASSWORD=
+      # Optional: set if the display can't reach the NAS by the address you use in your browser,
+      # e.g. http://192.168.1.20:8080
+      - PUBLIC_URL=

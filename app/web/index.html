@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>E-ink dashboard</title>
+<style>
+  :root { --fg:#1d1d1f; --muted:#6e6e73; --line:#d2d2d7; --bg:#f5f5f7; --card:#fff; --accent:#0a66c2; --bad:#c62828; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color:var(--fg); background:var(--bg); }
+  header.top { position:sticky; top:0; z-index:5; background:#fff; border-bottom:1px solid var(--line); padding:10px 20px; display:flex; gap:12px; align-items:center; }
+  header.top h1 { font-size:18px; margin:0; flex:1; }
+  main { max-width:980px; margin:0 auto; padding:20px; display:grid; grid-template-columns:minmax(0,1fr); gap:18px; }
+  section, .grid > * { min-width:0; }
+  .status, .err { overflow-wrap:anywhere; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px 20px; }
+  section h2 { font-size:16px; margin:0 0 4px; }
+  section p.help { color:var(--muted); margin:0 0 14px; font-size:13px; }
+  label { display:block; font-size:13px; color:var(--muted); margin-bottom:3px; }
+  input[type=text], input[type=password], input[type=number], input[type=date], input[type=time], select, textarea {
+    width:100%; padding:7px 9px; border:1px solid var(--line); border-radius:8px; font:inherit; background:#fff; }
+  textarea { min-height:90px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px; }
+  .row { display:flex; gap:8px; align-items:center; margin-bottom:8px; }
+  .row > .grow { flex:1; }
+  button { font:inherit; border:1px solid var(--line); background:#fff; border-radius:8px; padding:6px 12px; cursor:pointer; }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  button.danger { color:var(--bad); }
+  button.small { padding:3px 9px; font-size:13px; }
+  .check { display:flex; gap:6px; align-items:center; color:var(--fg); font-size:14px; margin:0; }
+  #preview { width:100%; max-width:800px; border:1px solid var(--line); border-radius:6px; image-rendering:pixelated; background:#fff; display:block; }
+  .status { font-size:13px; color:var(--muted); }
+  .err { color:var(--bad); }
+  .pill { display:inline-block; font-size:12px; padding:1px 8px; border-radius:99px; background:#eee; margin-left:6px; }
+  #toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:#1d1d1f; color:#fff; padding:8px 16px; border-radius:8px; display:none; }
+  .results div { padding:6px 8px; border-bottom:1px solid #eee; cursor:pointer; }
+  .results div:hover { background:#f0f6ff; }
+  table { width:100%; border-collapse:collapse; }
+  td { padding:3px 4px; vertical-align:middle; }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>E-ink dashboard</h1>
+  <span id="dirty" class="status"></span>
+  <button class="primary" onclick="save()">Save</button>
+</header>
+<main>
+
+<section>
+  <h2>Preview</h2>
+  <p class="help">This is exactly what the display will show at its next refresh. The display wakes up on its own schedule; pressing a button on the device refreshes it right away.</p>
+  <img id="preview" alt="dashboard preview">
+  <div class="row" style="margin-top:10px">
+    <button onclick="loadPreview()">Reload preview</button>
+    <button onclick="refreshData()">Fetch fresh data</button>
+    <span id="devstatus" class="status grow"></span>
+  </div>
+  <div id="panelstatus" class="status"></div>
+</section>
+
+<section>
+  <h2>Layout</h2>
+  <p class="help">Pick an arrangement, then choose what goes in each spot. The date bar across the top is always shown.</p>
+  <div class="grid">
+    <div><label>Arrangement</label><select id="preset" onchange="renderSlots(); markDirty()"></select></div>
+  </div>
+  <div id="slots" class="grid" style="margin-top:12px"></div>
+</section>
+
+<section>
+  <h2>Cities</h2>
+  <p class="help">The first city drives the main weather, sunrise/sunset and air quality panels. Every city appears in the "Weather in all cities" panel.</p>
+  <table id="cities"></table>
+  <div class="row" style="margin-top:10px">
+    <input class="grow" type="text" id="citysearch" placeholder="Search for a city, e.g. Flagstaff" onkeydown="if(event.key==='Enter')searchCity()">
+    <button onclick="searchCity()">Search</button>
+  </div>
+  <div id="cityresults" class="results"></div>
+</section>
+
+<section>
+  <h2>Calendar (iCloud)</h2>
+  <p class="help">Use your Apple ID email and an <b>app-specific password</b> made at account.apple.com → Sign-In and Security → App-Specific Passwords. Then press "Connect" and tick the calendars to show.</p>
+  <div class="grid">
+    <div><label>Apple ID email</label><input type="text" id="cal_user" oninput="markDirty()" autocomplete="off"></div>
+    <div><label>App-specific password</label><input type="password" id="cal_pass" oninput="markDirty()" autocomplete="new-password"></div>
+    <div><label>Days ahead to show</label><input type="number" id="cal_days" min="1" max="31" oninput="markDirty()"></div>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <button onclick="testCalendar()">Connect and list calendars</button>
+    <span id="calstatus" class="status"></span>
+  </div>
+  <div id="calnames" class="grid"></div>
+  <details style="margin-top:12px"><summary class="status">Advanced</summary>
+    <div style="margin-top:8px"><label>CalDAV server</label><input type="text" id="cal_url" oninput="markDirty()"></div>
+    <div style="margin-top:8px"><label>Extra calendar links (ICS / webcal), one per line</label><textarea id="cal_ics" oninput="markDirty()"></textarea></div>
+  </details>
+</section>
+
+<section>
+  <h2>Countdowns</h2>
+  <p class="help">The soonest ones are shown. "Every year" repeats on the same date, for birthdays and anniversaries.</p>
+  <table id="countdowns"></table>
+  <div class="row" style="margin-top:8px">
+    <button onclick="addCountdown()">+ Add countdown</button>
+    <span class="grow"></span>
+    <label style="margin:0">Show up to</label><input type="number" id="cd_max" min="1" max="8" style="width:70px" oninput="markDirty()">
+  </div>
+</section>
+
+<section>
+  <h2>News</h2>
+  <p class="help">Any RSS or Atom feed works. Headlines from the feeds are mixed together.</p>
+  <table id="feeds"></table>
+  <div class="row" style="margin-top:8px">
+    <button onclick="addFeed()">+ Add feed</button>
+    <span class="grow"></span>
+    <label style="margin:0">Headlines per feed</label><input type="number" id="news_per" min="1" max="10" style="width:70px" oninput="markDirty()">
+    <label style="margin:0">Lines each</label><input type="number" id="news_lines" min="1" max="3" style="width:70px" oninput="markDirty()">
+  </div>
+</section>
+
+<section>
+  <h2>Display and weather</h2>
+  <div class="grid">
+    <div><label>Refresh every (minutes)</label><input type="number" id="refresh" min="5" max="1440" oninput="markDirty()"></div>
+    <div><label>Time zone</label><input type="text" id="tz" oninput="markDirty()"></div>
+    <div><label>Units</label><select id="units" onchange="markDirty()"><option value="fahrenheit">°F, mph</option><option value="celsius">°C, km/h</option></select></div>
+    <div><label>Forecast days</label><input type="number" id="fdays" min="0" max="5" oninput="markDirty()"></div>
+  </div>
+  <div class="grid" style="margin-top:12px">
+    <label class="check"><input type="checkbox" id="quiet_on" onchange="markDirty()"> Sleep overnight (saves battery)</label>
+    <div><label>From</label><input type="time" id="quiet_start" oninput="markDirty()"></div>
+    <div><label>Until</label><input type="time" id="quiet_end" oninput="markDirty()"></div>
+  </div>
+  <div class="grid" style="margin-top:12px">
+    <label class="check"><input type="checkbox" id="show_batt" onchange="markDirty()"> Show battery level</label>
+    <label class="check"><input type="checkbox" id="show_upd" onchange="markDirty()"> Show "updated at" time</label>
+  </div>
+</section>
+
+<section>
+  <h2>Quotes</h2>
+  <p class="help">One per line. The "Quote of the day" panel shows a different one each day.</p>
+  <textarea id="quotes" oninput="markDirty()"></textarea>
+</section>
+
+<section>
+  <button class="danger" onclick="resetAll()">Reset all settings to defaults</button>
+</section>
+</main>
+<div id="toast"></div>
+
+<script>
+let S = null, META = null, dirty = false;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function toast(msg, ms=2500) { const t=$("toast"); t.textContent=msg; t.style.display="block"; clearTimeout(t._h); t._h=setTimeout(()=>t.style.display="none", ms); }
+function markDirty() { dirty = true; $("dirty").textContent = "Unsaved changes"; }
+window.addEventListener("beforeunload", e => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
+
+async function api(path, opts={}) {
+  const r = await fetch(path, {headers:{"Content-Type":"application/json"}, ...opts});
+  if (!r.ok) { let m = r.statusText; try { m = (await r.json()).detail || m; } catch {} throw new Error(m); }
+  return r.json();
+}
+
+async function load() {
+  const r = await api("/api/settings");
+  S = r.settings; META = r;
+  fill(); loadPreview(); loadStatus();
+}
+
+function fill() {
+  const p = $("preset"); p.innerHTML = "";
+  for (const [k, v] of Object.entries(META.presets)) p.add(new Option(v.label, k));
+  p.value = S.layout.preset; renderSlots();
+  renderCities(); renderCountdowns(); renderFeeds();
+  $("cal_user").value = S.calendar.username || ""; $("cal_pass").value = S.calendar.password || "";
+  $("cal_days").value = S.calendar.days; $("cal_url").value = S.calendar.url;
+  $("cal_ics").value = (S.calendar.ics_urls || []).join("\n");
+  renderCalNames(S.calendar.calendars.length ? S.calendar.calendars : []);
+  $("cd_max").value = S.countdown.max_items;
+  $("news_per").value = S.news.per_feed; $("news_lines").value = S.news.max_lines;
+  $("refresh").value = S.display.refresh_minutes; $("tz").value = S.timezone; $("units").value = S.units;
+  $("fdays").value = S.weather.forecast_days;
+  $("quiet_on").checked = S.display.quiet_hours.enabled; $("quiet_start").value = S.display.quiet_hours.start; $("quiet_end").value = S.display.quiet_hours.end;
+  $("show_batt").checked = S.display.show_battery; $("show_upd").checked = S.display.show_updated;
+  $("quotes").value = (S.quotes || []).join("\n");
+}
+
+const slotName = s => s.replace(/_/g, " ").replace(/^./, c => c.toUpperCase());
+function renderSlots() {
+  const preset = $("preset").value, box = $("slots"); box.innerHTML = "";
+  for (const slot of META.presets[preset].slots) {
+    const d = document.createElement("div");
+    d.innerHTML = `<label>${esc(slotName(slot))}</label>`;
+    const sel = document.createElement("select"); sel.dataset.slot = slot; sel.onchange = markDirty;
+    for (const [k, v] of Object.entries(META.panels)) sel.add(new Option(v, k));
+    sel.value = (S.layout.slots || {})[slot] || "blank";
+    d.appendChild(sel); box.appendChild(d);
+  }
+}
+
+function renderCities() {
+  const t = $("cities"); t.innerHTML = "";
+  S.cities.forEach((c, i) => {
+    const tr = t.insertRow();
+    tr.innerHTML = `<td style="width:100%"><input type="text" value="${esc(c.name)}"> </td>
+      <td class="status" style="white-space:nowrap">${(+c.latitude).toFixed(2)}, ${(+c.longitude).toFixed(2)}${i===0?'<span class="pill">main</span>':''}</td>
+      <td style="white-space:nowrap"><button class="small" ${i===0?"disabled":""}>↑ Make main</button> <button class="small danger">Remove</button></td>`;
+    tr.querySelector("input").oninput = e => { c.name = e.target.value; markDirty(); };
+    const [up, del] = tr.querySelectorAll("button");
+    up.onclick = () => { S.cities.splice(i, 1); S.cities.unshift(c); renderCities(); markDirty(); };
+    del.onclick = () => { S.cities.splice(i, 1); renderCities(); markDirty(); };
+  });
+}
+
+async function searchCity() {
+  const q = $("citysearch").value.trim(); if (!q) return;
+  const box = $("cityresults"); box.textContent = "Searching…";
+  try {
+    const res = await api("/api/geocode?q=" + encodeURIComponent(q));
+    box.innerHTML = res.length ? "" : '<div class="status">No matches</div>';
+    for (const g of res) {
+      const d = document.createElement("div"); d.textContent = `${g.name}  (${g.latitude.toFixed(2)}, ${g.longitude.toFixed(2)})`;
+      d.onclick = () => { S.cities.push({name: g.name, latitude: g.latitude, longitude: g.longitude}); renderCities(); markDirty(); box.innerHTML = ""; $("citysearch").value = ""; };
+      box.appendChild(d);
+    }
+  } catch (e) { box.innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+}
+
+function renderCalNames(names) {
+  const box = $("calnames"); box.innerHTML = "";
+  const chosen = new Set(S.calendar.calendars || []);
+  for (const n of names) {
+    const l = document.createElement("label"); l.className = "check";
+    l.innerHTML = `<input type="checkbox" ${chosen.has(n) ? "checked" : ""}> ${esc(n)}`;
+    l.querySelector("input").onchange = e => {
+      const set = new Set(S.calendar.calendars || []);
+      e.target.checked ? set.add(n) : set.delete(n);
+      S.calendar.calendars = [...set]; markDirty();
+    };
+    box.appendChild(l);
+  }
+  if (names.length) { const p = document.createElement("div"); p.className="status"; p.textContent = "No boxes ticked means every calendar is shown."; box.appendChild(p); }
+}
+
+async function testCalendar() {
+  $("calstatus").textContent = "Connecting…"; $("calstatus").className = "status";
+  const r = await api("/api/calendar/test", {method:"POST", body: JSON.stringify({url:$("cal_url").value, username:$("cal_user").value, password:$("cal_pass").value})});
+  if (r.ok) { $("calstatus").textContent = `Connected. Found ${r.calendars.length} calendars.`; renderCalNames(r.calendars); }
+  else { $("calstatus").textContent = "Couldn't connect: " + r.error; $("calstatus").className = "status err"; }
+}
+
+function renderCountdowns() {
+  const t = $("countdowns"); t.innerHTML = "";
+  if (!S.countdowns.length) t.innerHTML = '<tr><td class="status">No countdowns yet.</td></tr>';
+  S.countdowns.forEach((c, i) => {
+    const tr = t.insertRow();
+    tr.innerHTML = `<td style="width:55%"><input type="text" placeholder="What's happening" value="${esc(c.label)}"></td>
+      <td><input type="date" value="${esc(c.date)}"></td>
+      <td style="white-space:nowrap"><label class="check"><input type="checkbox" ${c.annual?"checked":""}> Every year</label></td>
+      <td style="white-space:nowrap"><label class="check"><input type="checkbox" ${c.enabled!==false?"checked":""}> Show</label></td>
+      <td><button class="small danger">Remove</button></td>`;
+    const [label, date, annual, enabled] = tr.querySelectorAll("input");
+    label.oninput = () => { c.label = label.value; markDirty(); };
+    date.oninput = () => { c.date = date.value; markDirty(); };
+    annual.onchange = () => { c.annual = annual.checked; markDirty(); };
+    enabled.onchange = () => { c.enabled = enabled.checked; markDirty(); };
+    tr.querySelector("button").onclick = () => { S.countdowns.splice(i, 1); renderCountdowns(); markDirty(); };
+  });
+}
+function addCountdown() {
+  S.countdowns.push({id: Math.random().toString(16).slice(2, 10), label: "", date: new Date().toISOString().slice(0, 10), annual: false, enabled: true});
+  renderCountdowns(); markDirty();
+}
+
+function renderFeeds() {
+  const t = $("feeds"); t.innerHTML = "";
+  S.news.feeds.forEach((f, i) => {
+    const tr = t.insertRow();
+    tr.innerHTML = `<td style="white-space:nowrap"><label class="check"><input type="checkbox" ${f.enabled!==false?"checked":""}> On</label></td>
+      <td><input type="text" style="width:80px" placeholder="Tag" value="${esc(f.name)}" maxlength="6"></td>
+      <td style="width:100%"><input type="text" placeholder="https://…/rss.xml" value="${esc(f.url)}"></td>
+      <td><button class="small danger">Remove</button></td>`;
+    const [en, name, url] = tr.querySelectorAll("input");
+    en.onchange = () => { f.enabled = en.checked; markDirty(); };
+    name.oninput = () => { f.name = name.value; markDirty(); };
+    url.oninput = () => { f.url = url.value.trim(); markDirty(); };
+    tr.querySelector("button").onclick = () => { S.news.feeds.splice(i, 1); renderFeeds(); markDirty(); };
+  });
+}
+function addFeed() { S.news.feeds.push({name: "", url: "", enabled: true}); renderFeeds(); markDirty(); }
+
+function collect() {
+  S.layout.preset = $("preset").value;
+  S.layout.slots = {};
+  document.querySelectorAll("#slots select").forEach(s => S.layout.slots[s.dataset.slot] = s.value);
+  Object.assign(S.calendar, {username: $("cal_user").value.trim(), password: $("cal_pass").value, days: +$("cal_days").value || 7,
+    url: $("cal_url").value.trim(), ics_urls: $("cal_ics").value.split("\n").map(s => s.trim()).filter(Boolean)});
+  S.countdown.max_items = +$("cd_max").value || 3;
+  S.countdowns = S.countdowns.filter(c => c.label.trim() && c.date);
+  S.news.per_feed = +$("news_per").value || 3; S.news.max_lines = +$("news_lines").value || 2;
+  S.display.refresh_minutes = Math.max(5, +$("refresh").value || 15);
+  S.timezone = $("tz").value.trim(); S.units = $("units").value; S.weather.forecast_days = +$("fdays").value;
+  S.display.quiet_hours = {enabled: $("quiet_on").checked, start: $("quiet_start").value || "23:00", end: $("quiet_end").value || "05:30"};
+  S.display.show_battery = $("show_batt").checked; S.display.show_updated = $("show_upd").checked;
+  S.quotes = $("quotes").value.split("\n").map(s => s.trim()).filter(Boolean);
+}
+
+async function save() {
+  collect();
+  try {
+    await api("/api/settings", {method: "PUT", body: JSON.stringify(S)});
+    dirty = false; $("dirty").textContent = ""; toast("Saved. Fetching new data…");
+    await load();
+    setTimeout(loadPreview, 4000);
+  } catch (e) { toast("Not saved: " + e.message, 5000); }
+}
+
+async function resetAll() {
+  if (!confirm("Reset every setting, including the calendar login, cities, countdowns and feeds?")) return;
+  await api("/api/settings/reset", {method: "POST"}); dirty = false; await load(); toast("Settings reset");
+}
+
+function loadPreview() { $("preview").src = "/preview.png?t=" + Date.now(); }
+async function refreshData() { await api("/api/refresh", {method: "POST"}); toast("Fetching…"); setTimeout(() => { loadPreview(); loadStatus(); }, 5000); }
+
+async function loadStatus() {
+  try {
+    const s = await api("/api/status");
+    const devs = Object.entries(s.devices);
+    $("devstatus").innerHTML = devs.length ? devs.map(([mac, d]) =>
+      `Display ${esc(d.friendly_id)}: last checked in ${esc(d.last_seen || "never")}` +
+      (d.battery_pct != null ? `, battery ${d.battery_pct}%` : "") + (d.rssi ? `, Wi-Fi ${esc(d.rssi)} dBm` : "")).join("<br>")
+      : "No display has connected yet.";
+    const errs = s.panels.filter(p => p.error);
+    $("panelstatus").innerHTML = errs.map(p => `<div class="err">${esc(p.panel)}: ${esc(p.error)}</div>`).join("");
+  } catch {}
+}
+
+load(); setInterval(loadStatus, 60000);
+</script>
+</body>
+</html>

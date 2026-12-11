@@ -1,0 +1,106 @@
+# E-ink dashboard for the reTerminal E1001
+
+A small Docker app that turns a Seeed Studio reTerminal E1001 (7.5" black-and-white e-paper) into a family dashboard: shared iCloud calendar, weather, news headlines, countdowns, and more. Everything is set up from a web page; there are no config files to edit.
+
+![layout](docs/preview.png)
+
+## How it works
+
+The reTerminal runs the open-source **TRMNL firmware**. On each wake-up it asks a server for an image, draws it, and goes back to sleep. This app *is* that server ("bring your own server"), running on your NAS. It renders an 800×480 1-bit PNG from the panels you pick.
+
+```
+reTerminal  --(every 15 min)-->  NAS :8080 /api/display  -->  dashboard PNG
+browser     ----------------->   NAS :8080 /              -->  settings + live preview
+```
+
+## 1. Run it on the Synology NAS
+
+You need **Container Manager** (Package Center) on DSM 7.2 or later.
+
+1. In File Station, create a folder `docker/eink-dashboard` and copy this repository into it, so that `Dockerfile` and `docker-compose.yml` sit directly inside it. Also create an empty `data` folder inside it.
+   - Or, over SSH: `cd /volume1/docker && git clone https://github.com/ThomasBates-AZ/eink-dashboard.git && mkdir eink-dashboard/data`
+2. Open **Container Manager → Project → Create**.
+   - Project name: `eink-dashboard`
+   - Path: `/volume1/docker/eink-dashboard`
+   - Source: *Use existing docker-compose.yml*
+3. Optional: edit the compose file in the wizard to set `UI_PASSWORD` (protects the settings page).
+4. Click through to **Done**. The first build takes a couple of minutes.
+5. Open `http://<nas-ip>:8080` in a browser. You should see the settings page and a preview.
+
+To update later: pull or copy the new files, then in Container Manager select the project, **Action → Build**, then **Start**.
+
+> Give the NAS a fixed IP address (DHCP reservation in your router), because the display stores the address.
+
+## 2. Flash the reTerminal with TRMNL firmware
+
+1. Connect the reTerminal to a computer with USB-C, using Chrome or Edge.
+2. Go to the TRMNL web flasher (https://usetrmnl.com/flash), pick **reTerminal E1001**, and install firmware 1.6.7 or newer.
+   Seeed's own flasher with "Erase flash + flash" works too. See Seeed's guide: https://wiki.seeedstudio.com/reterminal_e10xx_trmnl/
+3. After it reboots, the display shows Wi-Fi setup instructions. On your phone, join the Wi-Fi network whose name contains **TRMNL**.
+4. In the page that opens, tap **Advanced Settings** and set the **API server** to `http://<nas-ip>:8080`, with no trailing slash.
+5. Tap **Back**, choose your **2.4 GHz** Wi-Fi network (5 GHz won't work), enter the password, and connect.
+
+The display registers itself automatically and shows the dashboard within a minute. The settings page shows when it last checked in, its battery level and Wi-Fi strength.
+
+## 3. Set it up in the browser
+
+Open `http://<nas-ip>:8080` and press **Save** after changes. The preview shows exactly what the display will show on its next wake-up; press a button on the device to refresh it right away.
+
+- **Layout:** choose an arrangement and what goes in each spot.
+- **Cities:** search and add cities. The first one is the "main" city for weather, sunrise/sunset and air quality.
+- **Calendar:** your Apple ID email and an **app-specific password** (account.apple.com → Sign-In and Security → App-Specific Passwords). Press *Connect and list calendars* and tick the shared calendar. Shared calendars that other people own show up here too.
+- **Countdowns:** add as many dates as you like. Tick *Every year* for birthdays and anniversaries.
+- **News:** any RSS/Atom feed. Defaults are AP, NPR and azfamily.com (Phoenix).
+- **Display:** refresh interval, overnight sleep (saves battery), units, time zone.
+
+## Available panels
+
+| Panel | Shows | Data source |
+|---|---|---|
+| Calendar | Agenda for the next N days | iCloud CalDAV, optional ICS links |
+| Weather (first city) | Now, today's high/low, next days | Open-Meteo (free, no key) |
+| Weather in all cities | One line per city | Open-Meteo |
+| News headlines | Mixed headlines from your feeds | RSS |
+| Countdowns | Days until each date | Settings page |
+| Sunrise, sunset, moon | Sun times and moon phase | Open-Meteo + local calculation |
+| Air quality and UV | US AQI and today's max UV | Open-Meteo air quality |
+| On this day in history | One event, new each day | Wikipedia |
+| Quote of the day | A line from your list | Settings page |
+
+## Adding a panel
+
+Create `app/panels/<name>.py`:
+
+```python
+from ..canvas import font
+from .base import Panel, register
+
+@register
+class Hello(Panel):
+    name = "hello"
+    label = "Hello world"      # shown in the layout picker
+    default_ttl = 3600         # seconds between fetches
+
+    def fetch(self):           # runs in the background; network calls go here
+        return {"msg": "Hello!"}
+
+    def draw(self, cv, box, data):   # no network here
+        x, y, w, h = box
+        y = cv.title(box, "Hello")
+        cv.text((x, y), data["msg"], font(20, "bold"))
+```
+
+Rebuild the container and it appears in the layout picker. Settings for your panel can go in `app/settings.py` (`DEFAULTS`) and are available as `self.s`.
+
+## Running locally
+
+```bash
+pip install -r requirements.txt
+DATA_DIR=./data uvicorn app.main:app --port 8080 --reload
+```
+
+## Notes
+
+- All settings, including the iCloud app-specific password, are stored in `data/settings.json` on the NAS. Keep that folder out of git (it's in `.gitignore`).
+- The image filename changes only when the picture changes, so the display skips redrawing when nothing is new.
+- If a data source is down, the panel keeps showing the last good data; if it never loaded, the panel says so and the settings page shows the error.

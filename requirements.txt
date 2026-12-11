@@ -1,0 +1,10 @@
+fastapi==0.167.0
+uvicorn==0.54.0
+pillow==13.0.0
+pyyaml==6.0.3
+requests==2.34.2
+icalendar==7.3.3
+recurring-ical-events==3.10.3
+caldav==3.7.0
+feedparser==6.0.14
+tzdata==2025.3
