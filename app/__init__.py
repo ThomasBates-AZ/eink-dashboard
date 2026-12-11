@@ -1,1 +1,1 @@
-VERSION = "1.0"  # change only with Thomas's OK
+VERSION = "1.1"  # change only with Thomas's OK
