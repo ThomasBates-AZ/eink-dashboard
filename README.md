@@ -86,6 +86,11 @@ The current version is shown at the bottom of the settings page and at `/healthz
 | Air quality and UV | US AQI and today's max UV | Open-Meteo air quality |
 | On this day in history | One event, new each day | Wikipedia |
 | Quote of the day | A line from your list | Settings page |
+| Weather alerts | Active NWS alerts for the main city (heat, dust, flood...) | api.weather.gov (free) |
+| Sports scores | Last/live score and next game per team | ESPN's public scoreboard data (free, unofficial) |
+| Package tracking | Packages on the way, out for delivery, delivered | Parcel app API (Parcel Premium, ~$5/yr) |
+| Commute / traffic time | Drive time with live traffic per route | TomTom Routing (free key, 20,000 routes/month) |
+| Trivia | A question; answer shows with the next one | Open Trivia Database (free) |
 | Shopping / to-do list | Unchecked items, two columns when wide | Home Assistant to-do list (e.g. Alexa) |
 
 ## Adding a panel

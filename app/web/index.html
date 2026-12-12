@@ -123,6 +123,51 @@
 </section>
 
 <section>
+  <h2>Weather alerts</h2>
+  <p class="help">Active National Weather Service alerts (excessive heat, dust storms, flash floods, monsoon storms…) for your main city. Severe and extreme alerts get a black banner.</p>
+  <div class="grid">
+    <div><label>Show alerts that are at least</label><select id="al_min" onchange="markDirty()">
+      <option value="Minor">Minor (everything)</option><option value="Moderate">Moderate</option><option value="Severe">Severe</option><option value="Extreme">Extreme only</option></select></div>
+    <label class="check"><input type="checkbox" id="al_details" onchange="markDirty()"> Show the alert text</label>
+  </div>
+</section>
+
+<section>
+  <h2>Sports</h2>
+  <p class="help">Last result (or live score) and next game for each team. Team code is the short code ESPN uses, e.g. phx (Suns), ari (Cardinals, D-backs), utah (Mammoth), asu (Arizona State).</p>
+  <table id="teams"></table>
+  <div class="row" style="margin-top:8px"><button onclick="addTeam()">+ Add team</button></div>
+</section>
+
+<section>
+  <h2>Packages</h2>
+  <p class="help">Uses the <b>Parcel</b> app (iPhone, Mac, web), which tracks Amazon, UPS, FedEx, USPS and more. The API needs Parcel Premium (about $5 a year): get your key at web.parcelapp.net → settings → API.</p>
+  <div class="grid">
+    <div><label>Parcel API key</label><input type="password" id="pk_key" oninput="markDirty()" autocomplete="new-password"></div>
+    <div><label>Keep delivered packages on screen for (days)</label><input type="number" id="pk_days" min="0" max="7" oninput="markDirty()"></div>
+  </div>
+</section>
+
+<section>
+  <h2>Commute</h2>
+  <p class="help">Drive time with live traffic from <b>TomTom</b>. Get a free API key at developer.tomtom.com (20,000 routes a month, no credit card). Each route can be limited to certain hours, e.g. 06:00-09:30 for the morning drive; leave blank to always show it.</p>
+  <div class="grid"><div><label>TomTom API key</label><input type="password" id="cm_key" oninput="markDirty()" autocomplete="new-password"></div></div>
+  <table id="routes" style="margin-top:10px"></table>
+  <div class="row" style="margin-top:8px"><button onclick="addRoute()">+ Add route</button></div>
+</section>
+
+<section>
+  <h2>Trivia</h2>
+  <p class="help">Questions from the Open Trivia Database.</p>
+  <div class="grid">
+    <div><label>Category</label><select id="tv_cat" onchange="markDirty()"></select></div>
+    <div><label>Difficulty</label><select id="tv_diff" onchange="markDirty()"><option value="">Any</option><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select></div>
+    <div><label>New question every (hours)</label><input type="number" id="tv_hours" min="1" max="48" oninput="markDirty()"></div>
+    <div><label>Answer</label><select id="tv_ans" onchange="markDirty()"><option value="next">Show with the next question</option><option value="now">Show right away, in small print</option></select></div>
+  </div>
+</section>
+
+<section>
   <h2>Countdowns</h2>
   <p class="help">The soonest ones are shown. "Every year" repeats on the same date, for birthdays and anniversaries.</p>
   <table id="countdowns"></table>
@@ -212,6 +257,14 @@ function fill() {
   $("cal_ics").value = (S.calendar.ics_urls || []).join("\n");
   renderCalNames(S.calendar.calendars.length ? S.calendar.calendars : []);
   $("cd_max").value = S.countdown.max_items;
+  $("al_min").value = S.alerts.min_severity; $("al_details").checked = !!S.alerts.show_details;
+  renderTeams();
+  $("pk_key").value = S.packages.parcel_api_key || ""; $("pk_days").value = S.packages.show_delivered_days;
+  $("cm_key").value = S.commute.tomtom_api_key || ""; renderRoutes();
+  const tc = $("tv_cat"); tc.innerHTML = "";
+  for (const [k, v] of Object.entries(META.trivia_categories)) tc.add(new Option(v, k));
+  tc.value = S.trivia.category || ""; $("tv_diff").value = S.trivia.difficulty || "";
+  $("tv_hours").value = S.trivia.new_every_hours; $("tv_ans").value = S.trivia.show_answer || "next";
   $("ha_url").value = S.home_assistant.url || ""; $("ha_token").value = S.home_assistant.token || "";
   $("todo_title").value = S.todo.title || "";
   renderTodoOptions(S.todo.entity_id ? [{entity_id: S.todo.entity_id, name: S.todo.entity_id}] : []);
@@ -348,6 +401,46 @@ async function testHA() {
   } else { $("hastatus").textContent = "Couldn't connect: " + r.error; $("hastatus").className = "status err"; }
 }
 
+function renderTeams() {
+  const t = $("teams"); t.innerHTML = "";
+  S.sports.teams.forEach((tm, i) => {
+    const tr = t.insertRow();
+    tr.innerHTML = `<td><select style="width:200px"></select></td>
+      <td><input type="text" style="width:90px" placeholder="Code" value="${esc(tm.team)}"></td>
+      <td style="width:100%"><input type="text" placeholder="Name on screen (optional)" value="${esc(tm.name || "")}"></td>
+      <td><button class="small danger">Remove</button></td>`;
+    const sel = tr.querySelector("select");
+    for (const [k, v] of Object.entries(META.leagues)) sel.add(new Option(v, k));
+    sel.value = tm.league;
+    const [code, name] = tr.querySelectorAll("input");
+    sel.onchange = () => { tm.league = sel.value; markDirty(); };
+    code.oninput = () => { tm.team = code.value.trim().toLowerCase(); markDirty(); };
+    name.oninput = () => { tm.name = name.value; markDirty(); };
+    tr.querySelector("button").onclick = () => { S.sports.teams.splice(i, 1); renderTeams(); markDirty(); };
+  });
+}
+function addTeam() { S.sports.teams.push({league: "nba", team: "", name: ""}); renderTeams(); markDirty(); }
+
+function renderRoutes() {
+  const t = $("routes"); t.innerHTML = "";
+  if (!S.commute.routes.length) t.innerHTML = '<tr><td class="status">No routes yet.</td></tr>';
+  S.commute.routes.forEach((r, i) => {
+    const tr = t.insertRow();
+    tr.innerHTML = `<td><input type="text" style="width:110px" placeholder="Label" value="${esc(r.label)}"></td>
+      <td style="width:40%"><input type="text" placeholder="From address" value="${esc(r.from)}"></td>
+      <td style="width:40%"><input type="text" placeholder="To address" value="${esc(r.to)}"></td>
+      <td><input type="text" style="width:110px" placeholder="06:00-09:30" value="${esc(r.hours || "")}"></td>
+      <td><button class="small danger">Remove</button></td>`;
+    const [label, from, to, hours] = tr.querySelectorAll("input");
+    label.oninput = () => { r.label = label.value; markDirty(); };
+    from.oninput = () => { r.from = from.value; markDirty(); };
+    to.oninput = () => { r.to = to.value; markDirty(); };
+    hours.oninput = () => { r.hours = hours.value.trim(); markDirty(); };
+    tr.querySelector("button").onclick = () => { S.commute.routes.splice(i, 1); renderRoutes(); markDirty(); };
+  });
+}
+function addRoute() { S.commute.routes.push({label: "Work", from: "", to: "", hours: ""}); renderRoutes(); markDirty(); }
+
 function renderCountdowns() {
   const t = $("countdowns"); t.innerHTML = "";
   if (!S.countdowns.length) t.innerHTML = '<tr><td class="status">No countdowns yet.</td></tr>';
@@ -393,6 +486,12 @@ function collect() {
   Object.assign(S.calendar, {username: $("cal_user").value.trim(), password: $("cal_pass").value, days: +$("cal_days").value || 7,
     url: $("cal_url").value.trim(), ics_urls: $("cal_ics").value.split("\n").map(s => s.trim()).filter(Boolean)});
   S.countdown.max_items = +$("cd_max").value || 3;
+  S.alerts = {min_severity: $("al_min").value, show_details: $("al_details").checked};
+  S.sports.teams = S.sports.teams.filter(x => x.team.trim());
+  S.packages = {parcel_api_key: $("pk_key").value.trim(), show_delivered_days: +$("pk_days").value || 0};
+  S.commute.tomtom_api_key = $("cm_key").value.trim();
+  S.commute.routes = S.commute.routes.filter(r => r.from.trim() && r.to.trim());
+  S.trivia = {category: $("tv_cat").value, difficulty: $("tv_diff").value, new_every_hours: Math.max(1, +$("tv_hours").value || 3), show_answer: $("tv_ans").value};
   S.home_assistant = {url: $("ha_url").value.trim().replace(/\/$/, ""), token: $("ha_token").value};
   S.todo = {entity_id: $("todo_entity").value, title: $("todo_title").value.trim() || "Shopping list"};
   S.countdowns = S.countdowns.filter(c => c.label.trim() && c.date);

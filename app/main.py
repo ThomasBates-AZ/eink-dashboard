@@ -23,6 +23,7 @@ from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from . import VERSION, store
 from .settings import DATA_DIR, PRESETS, defaults
 from .canvas import FAMILIES
+from .panels.trivia import CATEGORIES as TRIVIA_CATEGORIES
 from .dashboard import Dashboard
 
 logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"),
@@ -231,19 +232,25 @@ def health():
 
 # ---------- settings ----------
 SECRET_MASK = "********"
+SECRETS = [("calendar", "password"), ("home_assistant", "token"),
+           ("packages", "parcel_api_key"), ("commute", "tomtom_api_key")]
 
 
 @app.get("/api/settings", dependencies=[Depends(ui_auth)])
 def get_settings():
     from .panels import REGISTRY
     s = store.load_settings()
-    s["calendar"]["password"] = SECRET_MASK if s["calendar"].get("password") else ""
-    s["home_assistant"]["token"] = SECRET_MASK if s["home_assistant"].get("token") else ""
+    for sec, key in SECRETS:
+        s[sec][key] = SECRET_MASK if s[sec].get(key) else ""
     return {
         "settings": s,
         "presets": {k: {"label": v["label"], "slots": list(v["slots"])} for k, v in PRESETS.items()},
         "panels": {k: c.label or k for k, c in sorted(REGISTRY.items()) if k != "header"},
         "fonts": {k: v["label"] for k, v in FAMILIES.items()},
+        "leagues": {"nba": "NBA", "nfl": "NFL", "mlb": "MLB", "nhl": "NHL", "wnba": "WNBA", "mls": "MLS",
+                    "ncaaf": "College football", "ncaam": "Men's college basketball",
+                    "ncaaw": "Women's college basketball"},
+        "trivia_categories": TRIVIA_CATEGORIES,
     }
 
 
@@ -252,10 +259,9 @@ async def put_settings(request: Request):
     from zoneinfo import ZoneInfo
     new = await request.json()
     old = store.load_settings()
-    if new.get("calendar", {}).get("password") == SECRET_MASK:
-        new["calendar"]["password"] = old["calendar"].get("password", "")
-    if new.get("home_assistant", {}).get("token") == SECRET_MASK:
-        new["home_assistant"]["token"] = old["home_assistant"].get("token", "")
+    for sec, key in SECRETS:
+        if new.get(sec, {}).get(key) == SECRET_MASK:
+            new[sec][key] = old[sec].get(key, "")
     try:
         ZoneInfo(new.get("timezone", ""))
     except Exception:

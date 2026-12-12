@@ -45,6 +45,15 @@ DEFAULTS = {
     },
     "weather": {"forecast_days": 4},
     "home_assistant": {"url": "", "token": ""},
+    "alerts": {"min_severity": "Minor", "show_details": True},
+    "sports": {"teams": [
+        {"league": "nba", "team": "phx", "name": "Suns"},
+        {"league": "nfl", "team": "ari", "name": "Cardinals"},
+        {"league": "mlb", "team": "ari", "name": "D-backs"},
+    ]},
+    "packages": {"parcel_api_key": "", "show_delivered_days": 1},
+    "commute": {"tomtom_api_key": "", "routes": []},  # route: label, from, to, hours ("06:00-09:30")
+    "trivia": {"category": "", "difficulty": "", "new_every_hours": 3, "show_answer": "next"},
     "todo": {"entity_id": "", "title": "Shopping list"},
     "countdown": {"max_items": 3},
     "countdowns": [],  # {"id", "label", "date": "YYYY-MM-DD", "annual": bool, "enabled": bool}
