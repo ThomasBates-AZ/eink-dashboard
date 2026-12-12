@@ -49,7 +49,7 @@ The display registers itself automatically and shows the dashboard within a minu
 
 Open `http://<nas-ip>:8080` and press **Save** after changes. The preview shows exactly what the display will show on its next wake-up; press a button on the device to refresh it right away.
 
-- **Pages:** add as many pages as you like, each with its own arrangement and panels. Dots in the top bar show which page is on screen.
+- **Pages:** add as many pages as you like, each with its own arrangement and panels. The *One panel, full screen* arrangement shows a single panel 1.5× larger (the calendar switches to two columns). Dots in the top bar show which page is on screen.
 - **Cities:** search and add cities. The first one is the "main" city for weather, sunrise/sunset and air quality.
 - **Calendar:** your Apple ID email and an **app-specific password** (account.apple.com → Sign-In and Security → App-Specific Passwords). Press *Connect and list calendars* and tick the shared calendar. Shared calendars that other people own show up here too.
 - **Countdowns:** add as many dates as you like. Tick *Every year* for birthdays and anniversaries.

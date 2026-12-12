@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 from PIL import Image
 
 from . import store
-from .canvas import BLACK, Canvas, font, set_family
+from .canvas import BLACK, Canvas, font, scaled, set_family
 from .png2 import encode_gray2
 from .panels import REGISTRY
 from .settings import HEADER_BOX, PRESETS
@@ -90,7 +90,9 @@ class Dashboard:
                             "left": (x - 14, y, x - 14, y + h)}[side]
                     cv.draw.line(line, fill=BLACK, width=2)
                 try:
-                    panel.render(cv, (x, y, w, h))
+                    k = float(spec.get("scale", 1))
+                    with scaled(cv, k):
+                        panel.render(cv, (x / k, y / k, w / k, h / k))
                 except Exception as e:
                     log.exception("panel %s failed to draw", panel.name)
                     cv.text((x, y), cv.fit(f"{panel.name}: draw error ({e})", font(14), w), font(14))

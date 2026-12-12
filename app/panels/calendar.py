@@ -109,13 +109,24 @@ class Calendar(Panel):
         if not rows:
             cv.text((x, y + 4), "Nothing scheduled", font(18))
             return
+        # wide boxes (e.g. full screen) flow into two columns
+        cols = 2 if w >= 500 else 1
+        gap = 24
+        col_w = (w - gap * (cols - 1)) / cols
+        col, cx = 0, x
         cur_day, cy = None, y
         hidden = 0
         for i, r in enumerate(rows):
             need = lh + (26 if r["day"] != cur_day else 0)
-            if cy + need > bottom - (18 if i < len(rows) - 1 else 0):
-                hidden = len(rows) - i
-                break
+            last_col = col == cols - 1
+            if cy + need > bottom - (18 if (i < len(rows) - 1 and last_col) else 0):
+                if last_col:
+                    hidden = len(rows) - i
+                    break
+                col += 1
+                cx = x + col * (col_w + gap)
+                cy, cur_day = y, None  # repeat the day heading at the top of the new column
+                cv.draw.line((cx - gap / 2, y, cx - gap / 2, bottom), fill=BLACK, width=1)
             if r["day"] != cur_day:
                 cur_day = r["day"]
                 if r["day"] == today:
@@ -126,14 +137,15 @@ class Calendar(Panel):
                     label = r["day"].strftime("%A, %b %-d")
                 if r["day"] == today:
                     tw = cv.text_width(label, f_day)
-                    cv.draw.rounded_rectangle((x, cy, x + tw + 14, cy + 21), radius=4, fill=BLACK)
-                    cv.text((x + 7, cy + 2), label, f_day, fill=WHITE)
+                    cv.draw.rounded_rectangle((cx, cy, cx + tw + 14, cy + 21), radius=4, fill=BLACK)
+                    cv.text((cx + 7, cy + 2), label, f_day, fill=WHITE)
                 else:
-                    cv.text((x, cy + 2), label, f_day)
+                    cv.text((cx, cy + 2), label, f_day)
                 cy += 26
             t = "All day" if r["all_day"] else r["start"].strftime("%-I:%M %p")
-            cv.text((x + 4, cy + 1), t, f_time)
-            cv.text((x + 4 + time_col, cy), cv.fit(r["title"], f_ev, w - time_col - 4), f_ev)
+            cv.text((cx + 4, cy + 1), t, f_time)
+            cv.text((cx + 4 + time_col, cy), cv.fit(r["title"], f_ev, col_w - time_col - 4), f_ev)
             cy += lh
         if hidden:
-            cv.text((x + 4, bottom - 16), f"+{hidden} more", font(14, "semibold"))
+            cx = x + (cols - 1) * (col_w + gap)
+            cv.text((cx + 4, bottom - 16), f"+{hidden} more", font(14, "semibold"))

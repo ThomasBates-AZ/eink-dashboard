@@ -74,6 +74,10 @@ DEFAULTS = {
 
 # Each preset: header strip plus named slots [x, y, w, h], with optional borders.
 PRESETS = {
+    "single": {
+        "label": "One panel, full screen",
+        "slots": {"main": {"box": [14, 58, 772, 412], "scale": 1.5}},
+    },
     "four_panel": {
         "label": "Two big panels, two smaller along the bottom",
         "slots": {

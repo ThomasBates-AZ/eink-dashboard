@@ -39,11 +39,18 @@ def set_family(name, bolder=False):
     global _family, _bolder
     _family = name if name in FAMILIES else DEFAULT_FAMILY
     _bolder = bool(bolder)
-    font.cache_clear()
+    _font.cache_clear()
+
+
+_scale = 1.0  # set while drawing a panel that is shown enlarged (see ScaledDraw)
+
+
+def font(size: int, weight: str = "regular") -> ImageFont.FreeTypeFont:
+    return _font(max(6, round(size * _scale)), weight)
 
 
 @lru_cache(maxsize=256)
-def font(size: int, weight: str = "regular") -> ImageFont.FreeTypeFont:
+def _font(size: int, weight: str = "regular") -> ImageFont.FreeTypeFont:
     fam = FAMILIES[_family]
     if _bolder:
         weight = _STEP_UP.get(weight, weight)
@@ -109,4 +116,70 @@ class Canvas:
 
     def line_height(self, f):
         a, d = f.getmetrics()
+        k = getattr(self.draw, "k", 1)
+        if k != 1:
+            return (a + d) / k
         return a + d
+
+
+def _s(v, k):
+    if isinstance(v, (list, tuple)):
+        return type(v)(_s(i, k) for i in v)
+    return v * k
+
+
+class ScaledDraw:
+    """Wraps ImageDraw so a panel can draw in a smaller "virtual" box while everything,
+    fonts included, lands enlarged by k on the real image. Used for full-screen layouts."""
+
+    def __init__(self, draw, k):
+        self._d, self.k = draw, k
+
+    def __getattr__(self, name):
+        return getattr(self._d, name)
+
+    def _kw(self, kw):
+        for key in ("width", "radius"):
+            if key in kw and kw[key]:
+                kw[key] = max(1, round(kw[key] * self.k))
+        return kw
+
+    def text(self, xy, text, **kw):
+        return self._d.text(_s(xy, self.k), text, **kw)
+
+    def textlength(self, text, **kw):
+        return self._d.textlength(text, **kw) / self.k
+
+    def line(self, xy, **kw):
+        return self._d.line(_s(xy, self.k), **self._kw(kw))
+
+    def rectangle(self, xy, **kw):
+        return self._d.rectangle(_s(xy, self.k), **self._kw(kw))
+
+    def rounded_rectangle(self, xy, radius=0, **kw):
+        return self._d.rounded_rectangle(_s(xy, self.k), radius=radius * self.k, **self._kw(kw))
+
+    def ellipse(self, xy, **kw):
+        return self._d.ellipse(_s(xy, self.k), **self._kw(kw))
+
+    def polygon(self, xy, **kw):
+        return self._d.polygon(_s(xy, self.k), **self._kw(kw))
+
+
+class scaled:
+    """with scaled(cv, k) as box_fn: draw a panel enlarged k times."""
+
+    def __init__(self, cv, k):
+        self.cv, self.k = cv, k
+
+    def __enter__(self):
+        global _scale
+        self._old = (self.cv.draw, _scale)
+        if self.k != 1:
+            self.cv.draw = ScaledDraw(self.cv.draw, self.k)
+            _scale = self.k
+        return self.cv
+
+    def __exit__(self, *a):
+        global _scale
+        self.cv.draw, _scale = self._old
