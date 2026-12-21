@@ -242,7 +242,7 @@
     <div class="group">
       <h2>Weather alerts</h2>
       <p class="help">Active National Weather Service alerts for your main city, such as excessive heat, dust storms and flash floods. Severe and extreme alerts get a black banner.</p>
-      <div class="field"><label for="al_min">Show alerts that are at least</label><select id="al_min" onchange="markDirty()">
+      <div class="field"><label for="al_min">Show alerts that are at least</label><select id="al_min" data-order="natural" onchange="markDirty()">
         <option value="Minor">Minor (everything)</option><option value="Moderate">Moderate</option><option value="Severe">Severe</option><option value="Extreme">Extreme only</option></select></div>
       <label class="toggle"><span>Show the alert text</span><input type="checkbox" class="switch" id="al_details" onchange="markDirty()"></label>
     </div>
@@ -269,7 +269,7 @@
       <h2>Trivia</h2>
       <p class="help">Questions from the Open Trivia Database.</p>
       <div class="field"><label for="tv_cat">Category</label><select id="tv_cat" onchange="markDirty()"></select></div>
-      <div class="field"><label for="tv_diff">Difficulty</label><select id="tv_diff" onchange="markDirty()"><option value="">Any</option><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select></div>
+      <div class="field"><label for="tv_diff">Difficulty</label><select id="tv_diff" data-order="natural" onchange="markDirty()"><option value="">Any</option><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select></div>
       <div class="field"><label for="tv_hours">New question every</label><div class="pair" style="align-items:center"><input type="number" id="tv_hours" min="1" max="48" oninput="markDirty()" style="max-width:110px"><span class="status">hours</span></div></div>
       <div class="field"><label for="tv_ans">Answer</label><select id="tv_ans" onchange="markDirty()"><option value="next">Show with the next question</option><option value="now">Show right away, in small print</option></select></div>
     </div>
@@ -301,7 +301,8 @@ let S = null, META = null, dirty = false;
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
-// Every dropdown is kept in alphabetical order.
+// Every dropdown is kept in alphabetical order, except ones marked data-order="natural"
+// whose choices have a natural order (alert levels, trivia difficulty).
 const byText = (a, b) => a.localeCompare(b, undefined, {numeric: true, sensitivity: "base"});
 function fillSelect(sel, entries) {  // entries: [[value, label], ...]
   sel.innerHTML = "";
@@ -324,7 +325,7 @@ window.addEventListener("hashchange", () => showTab(tabFromHash() || "pages"));
 document.querySelectorAll(".tab").forEach(t => t.onclick = () => showTab(t.dataset.tab));
 showTab(tabFromHash() || "pages");
 if (!document.querySelector('.tab[aria-selected="true"]')) showTab("pages");
-document.querySelectorAll("select").forEach(sortOptions);
+document.querySelectorAll('select:not([data-order="natural"])').forEach(sortOptions);
 
 function toast(msg, ms=2500) { const t=$("toast"); t.textContent=msg; t.style.display="block"; clearTimeout(t._h); t._h=setTimeout(()=>t.style.display="none", ms); }
 function markDirty() { dirty = true; $("dirty").textContent = "Unsaved changes"; }

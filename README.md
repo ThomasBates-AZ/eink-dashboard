@@ -51,7 +51,7 @@ Open `http://<nas-ip>:8080` and press **Save** after changes. The preview shows 
 
 - **Pages:** add as many pages as you like, each with its own arrangement and panels. The *One panel, full screen* arrangement shows a single panel 1.5× larger (the calendar switches to two columns). Dots in the top bar show which page is on screen.
 - **Full-screen layouts:** four arrangements draw the whole screen themselves, so there are no spots to fill: *Today* (weather beside a timeline of today's events), *Week ahead* (one column per day with weather and events), *Six tiles* (weather, next countdown, next event, scores, packages, shopping list, air quality or sunset, whichever have data) and *Big countdown*.
-- **Settings page:** the preview sits in a picture of the display on the left, with settings in tabs on the right (Pages, Display, Sources, Lists). Every dropdown is sorted alphabetically.
+- **Settings page:** the preview sits in a picture of the display on the left, with settings in tabs on the right (Pages, Display, Sources, Lists). Every dropdown is sorted alphabetically, except alert levels and trivia difficulty, which keep their natural order.
 - **Cities:** search and add cities. The first one is the "main" city for weather, sunrise/sunset and air quality.
 - **Calendar:** your Apple ID email and an **app-specific password** (account.apple.com → Sign-In and Security → App-Specific Passwords). Press *Connect and list calendars* and tick the shared calendar. Shared calendars that other people own show up here too.
 - **Countdowns:** add as many dates as you like. Tick *Every year* for birthdays and anniversaries.
