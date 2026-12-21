@@ -121,6 +121,31 @@ PRESETS = {
             "bottom_right": {"box": [414, 290, 372, 180], "border": ["top", "left"]},
         },
     },
+    # Full-screen layouts drawn by one built-in panel ("fixed"), so they have no spots to fill.
+    "today": {
+        "label": "Today: weather beside a timeline of today's events",
+        "fixed": {"main": "layout_today"},
+        "sketch": [[0, 48, 300, 432], [300, 48, 500, 432]],  # outline for the settings page thumbnail
+        "slots": {"main": {"box": [0, 48, 800, 432]}},
+    },
+    "week": {
+        "label": "Week ahead, one column per day",
+        "fixed": {"main": "layout_week"},
+        "sketch": [[0, 48, 115, 432], [115, 48, 114, 432], [229, 48, 114, 432], [343, 48, 114, 432], [457, 48, 114, 432], [571, 48, 114, 432], [685, 48, 115, 432]],  # outline for the settings page thumbnail
+        "slots": {"main": {"box": [0, 48, 800, 432]}},
+    },
+    "tiles": {
+        "label": "Six tiles, one big number each",
+        "fixed": {"main": "layout_tiles"},
+        "sketch": [[14, 56, 257, 206], [271, 56, 258, 206], [529, 56, 257, 206], [14, 262, 257, 206], [271, 262, 258, 206], [529, 262, 257, 206]],  # outline for the settings page thumbnail
+        "slots": {"main": {"box": [0, 48, 800, 432]}},
+    },
+    "big_countdown": {
+        "label": "Big countdown",
+        "fixed": {"main": "layout_countdown"},
+        "sketch": [[0, 48, 550, 432], [550, 48, 250, 432]],  # outline for the settings page thumbnail
+        "slots": {"main": {"box": [0, 48, 800, 432]}},
+    },
 }
 HEADER_BOX = [0, 0, 800, 48]
 

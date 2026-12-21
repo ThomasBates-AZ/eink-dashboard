@@ -4,3 +4,4 @@ Bundled fonts, all under the SIL Open Font License 1.1 (https://openfontlicense.
 - Fira Sans, by Mozilla / Carrois Apostrophe
 - Lato, by Łukasz Dziedzic
 - Liberation Sans, by Red Hat
+Schibsted Grotesk (web/assets, settings page only): SIL Open Font License 1.1, from Google Fonts.

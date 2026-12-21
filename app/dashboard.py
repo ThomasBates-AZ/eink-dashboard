@@ -42,16 +42,18 @@ class Dashboard:
             self.ctx.device = old_device
             # one instance per panel type, shared by every page that uses it
             self.panels = {"header": REGISTRY["header"](self.ctx)}
+            self.ctx.panels = self.panels
             self.pages = []
             for page in settings.get("pages") or [{"name": "Home", "preset": "four_panel", "slots": {}}]:
                 preset = PRESETS.get(page.get("preset"), PRESETS["four_panel"])
                 items = [(self.panels["header"], HEADER_BOX, {})]
                 for slot, spec in preset["slots"].items():
-                    name = page.get("slots", {}).get(slot, "blank")
+                    name = preset.get("fixed", {}).get(slot) or page.get("slots", {}).get(slot, "blank")
                     if name not in REGISTRY:
                         name = "blank"
-                    if name not in self.panels:
-                        self.panels[name] = REGISTRY[name](self.ctx)
+                    for n in (name, *REGISTRY[name].uses):
+                        if n not in self.panels:
+                            self.panels[n] = REGISTRY[n](self.ctx)
                     items.append((self.panels[name], spec["box"], spec))
                 self.pages.append({"name": page.get("name", ""), "items": items})
             self.ctx.page_count = len(self.pages)
