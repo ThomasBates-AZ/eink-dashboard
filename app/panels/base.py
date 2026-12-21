@@ -40,6 +40,8 @@ class Panel:
     needs_fetch = True
 
     label = ""        # shown in the web UI's panel picker
+    layout_only = False  # True: draws a whole-screen layout, not offered in the panel picker
+    uses = ()            # other panels whose data this one draws (they are fetched too)
 
     def __init__(self, ctx):
         self.ctx = ctx  # shared context: settings, tz, device state
@@ -56,6 +58,11 @@ class Panel:
 
     def draw(self, cv, box, data):
         raise NotImplementedError
+
+    def peer(self, name):
+        """Data fetched by another panel named in `uses`, or None."""
+        p = getattr(self.ctx, "panels", {}).get(name)
+        return p.data if p is not None else None
 
     # ---- framework ----
     def refresh(self, force=False):

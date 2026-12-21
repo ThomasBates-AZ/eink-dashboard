@@ -26,6 +26,7 @@ class Weather(Panel):
             "wind_speed_unit": "mph" if units == "fahrenheit" else "kmh",
             "current": "temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,wind_speed_10m",
             "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,uv_index_max",
+            "hourly": "temperature_2m,weather_code",
             "forecast_days": 6,
         })
         r.raise_for_status()

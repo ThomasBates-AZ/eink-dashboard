@@ -22,7 +22,7 @@ from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
 from . import VERSION, store
 from .settings import DATA_DIR, PRESETS, defaults
-from .canvas import FAMILIES
+from .canvas import FAMILIES, FONT_DIR
 from .panels.trivia import CATEGORIES as TRIVIA_CATEGORIES
 from .dashboard import Dashboard
 
@@ -204,6 +204,23 @@ def home():
     return HTMLResponse(html, headers={"Cache-Control": "no-store"})
 
 
+@app.get("/web/{name}", dependencies=[Depends(ui_auth)])
+def web_asset(name: str):
+    path = WEB / "assets" / Path(name).name
+    if not path.is_file():
+        raise HTTPException(404)
+    return FileResponse(path, headers={"Cache-Control": "max-age=86400"})
+
+
+@app.get("/fonts/{name}", dependencies=[Depends(ui_auth)])
+def font_file(name: str):
+    """The display's fonts, so the settings page can show what each one looks like."""
+    allowed = {f for fam in FAMILIES.values() for k, f in fam.items() if k != "label"}
+    if name not in allowed:
+        raise HTTPException(404)
+    return FileResponse(FONT_DIR / name, headers={"Cache-Control": "max-age=86400"})
+
+
 @app.get("/preview.png", dependencies=[Depends(ui_auth)])
 def preview(page: int = 0):
     data, _ = dash.render_png(page)
@@ -212,7 +229,7 @@ def preview(page: int = 0):
 
 @app.get("/api/status", dependencies=[Depends(ui_auth)])
 def status():
-    panels = [{"panel": p.name, "error": p.error,
+    panels = [{"panel": p.name, "label": p.label or p.name, "fetches": p.needs_fetch, "error": p.error,
                "updated": datetime.fromtimestamp(p.fetched_at).isoformat(timespec="seconds") if p.fetched_at else None}
               for p, _, _ in dash.items]
     devs = {mac: {k: v for k, v in d.items() if k != "api_key"} for mac, d in store.devices.read().items()}
@@ -244,9 +261,13 @@ def get_settings():
         s[sec][key] = SECRET_MASK if s[sec].get(key) else ""
     return {
         "settings": s,
-        "presets": {k: {"label": v["label"], "slots": list(v["slots"])} for k, v in PRESETS.items()},
-        "panels": {k: c.label or k for k, c in sorted(REGISTRY.items()) if k != "header"},
+        "presets": {k: {"label": v["label"], "slots": [] if v.get("fixed") else list(v["slots"]),
+                        "boxes": v.get("sketch") or [sl["box"] for sl in v["slots"].values()]}
+                    for k, v in PRESETS.items()},
+        "panels": {k: c.label or k for k, c in sorted(REGISTRY.items())
+                   if k != "header" and not c.layout_only},
         "fonts": {k: v["label"] for k, v in FAMILIES.items()},
+        "font_files": {k: v["bold"] for k, v in FAMILIES.items()},
         "leagues": {"nba": "NBA", "nfl": "NFL", "mlb": "MLB", "nhl": "NHL", "wnba": "WNBA", "mls": "MLS",
                     "ncaaf": "College football", "ncaam": "Men's college basketball",
                     "ncaaw": "Women's college basketball"},
